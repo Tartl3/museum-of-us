@@ -1,0 +1,2015 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>The Museum of Us</title>
+  <style>
+    :root {
+      --bg: #0c0a0e;
+      --gold: #c9a155;
+      --cream: #faf7f2;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--cream);
+      font-family: "Courier New", ui-monospace, SFMono-Regular, Menlo, monospace;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #stage {
+      position: relative;
+      width: 100%;
+      height: 100dvh;
+      max-width: 560px;
+      margin: 0 auto;
+      overflow: hidden;
+      background: #050408;
+      box-shadow: 0 0 60px rgba(0, 0, 0, 0.85);
+    }
+
+    canvas#view {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Lightweight museum HUD header */
+    #hud-top {
+      position: absolute;
+      top: max(10px, env(safe-area-inset-top));
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-pill {
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      padding: 5px 9px;
+      background: rgba(24, 20, 16, 0.72);
+      border: 1px solid rgba(201, 161, 85, 0.55);
+      color: #fff6e5;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+    }
+
+    .hud-pill.title {
+      color: #f4d38c;
+      letter-spacing: 0.2em;
+    }
+
+    .hud-right {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .hud-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      padding: 5px 8px;
+      background: rgba(24, 20, 16, 0.78);
+      border: 1px solid rgba(201, 161, 85, 0.65);
+      color: #f4d38c;
+      touch-action: manipulation;
+    }
+
+    .hud-btn.muted {
+      opacity: 0.58;
+      color: #cfc3b0;
+    }
+
+    #hint {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(52px + env(safe-area-inset-top));
+      text-align: center;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      color: #3a2d20;
+      background: rgba(250, 247, 242, 0.76);
+      width: fit-content;
+      margin: 0 auto;
+      padding: 4px 10px;
+      border: 1px solid rgba(160, 130, 82, 0.45);
+      pointer-events: none;
+      z-index: 11;
+      transition: opacity 0.4s ease;
+    }
+
+    #hint.hidden {
+      opacity: 0;
+    }
+
+    /* Finale glowing binary dedication (only shown in dark finale room beneath roses) */
+    #dedication {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      top: 50.5%;
+      text-align: center;
+      padding: 10px 14px;
+      background: radial-gradient(ellipse at center, rgba(16, 10, 24, 0.86) 0%, rgba(5, 4, 8, 0.72) 100%);
+      border: 1px solid rgba(255, 160, 190, 0.36);
+      box-shadow: 0 0 28px rgba(255, 48, 104, 0.22);
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.9s ease, transform 0.9s ease;
+      pointer-events: none;
+      z-index: 12;
+    }
+
+    #dedication.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #dedication-bin {
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      color: #ff8fa3;
+      text-shadow: 0 0 10px rgba(255, 30, 66, 0.8);
+      margin: 0 0 6px;
+    }
+
+    #dedication-title {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 16px;
+      color: #ffe0ec;
+      text-shadow: 0 0 12px rgba(255, 80, 130, 0.75);
+      margin: 0 0 5px;
+      letter-spacing: 0.05em;
+    }
+
+    #dedication-body {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 13px;
+      line-height: 1.48;
+      color: #f4ecf8;
+      text-shadow: 0 0 8px rgba(180, 200, 255, 0.45);
+      margin: 0;
+    }
+
+    /* Bottom single-tap auto-walk thumb controls */
+    #controls {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
+      background: linear-gradient(180deg, rgba(12, 10, 14, 0) 0%, rgba(12, 10, 14, 0.82) 40%);
+      z-index: 20;
+    }
+
+    .nav-btn {
+      appearance: none;
+      border: 2px solid #a88342;
+      border-top-color: #eed297;
+      border-left-color: #d2ae69;
+      background: linear-gradient(180deg, #2f241b 0%, #19120d 100%);
+      color: #faf3e4;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: bold;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 15px 10px;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #090604, 0 0 12px rgba(0, 0, 0, 0.45);
+      touch-action: manipulation;
+    }
+
+    .nav-btn:active,
+    .nav-btn.walking {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #090604, 0 0 14px rgba(238, 210, 151, 0.35);
+      border-color: #f6dc9f;
+      background: linear-gradient(180deg, #473626 0%, #241a12 100%);
+    }
+
+    .nav-btn:disabled {
+      opacity: 0.35;
+      cursor: default;
+      transform: none;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="stage">
+    <canvas id="view"></canvas>
+
+    <div id="hud-top">
+      <div class="hud-pill title" id="museum-name">The Museum of Us</div>
+      <div class="hud-right">
+        <button class="hud-btn muted" id="btn-music" type="button" aria-label="Toggle background music">&#9834;
+          OFF</button>
+        <div class="hud-pill" id="step-label">ENTRANCE</div>
+      </div>
+    </div>
+
+    <div id="hint">TAP NEXT TO AUTO-WALK</div>
+
+    <div id="dedication" aria-live="polite">
+      <div id="dedication-bin">01001100 01001111 01010110 01000101</div>
+      <h2 id="dedication-title"></h2>
+      <p id="dedication-body"></p>
+    </div>
+
+    <div id="controls">
+      <button class="nav-btn" id="btn-prev" type="button">&lt; PREVIOUS</button>
+      <button class="nav-btn" id="btn-next" type="button">NEXT &gt;</button>
+    </div>
+  </div>
+
+  <script>
+    /* ============================================================================
+       GALLERY_CONFIG — Edit photos, stories, FPS, and finale dedication here
+       ============================================================================ */
+    const GALLERY_CONFIG = {
+      museumTitle: "The Museum of Us",
+      walkFps: 10, // Retro 8-15 FPS auto-walk & multi-angle sprite turns
+      roseFps: 15, // Strict 15 FPS lock for parametric 3D binary roses
+      music: {
+        // Any browser audio format: "music/song.mp3", ".ogg", ".wav", ".m4a", or URL.
+        // Leave "" to play the built-in romantic ambient music box automatically.
+        src: "music/it's 3am. let your heart rest.mp3",
+        volume: 0.45
+      },
+      // photos[].imageUrl accepts ANY image format: .jpg, .jpeg, .png, .webp, .gif, .avif, .svg,
+      // local relative paths (e.g. "photos/01.jpg"), web URLs, or base64 data:image/... URIs.
+      // Optional fit: "cover" (default center-crop, never stretches) or "contain" (full photo with mat).
+      photos: [
+        {
+          imageUrl: "img/1.jpg",
+          fit: "cover",
+          side: "right", // Outer curved wall of the round gallery so every frame emerges smoothly from the side
+          title: "The First Spark",
+          date: "CHAPTER I",
+          message: "When you send this photo, i know that my heart will never be the same."
+        },
+        {
+          imageUrl: "img/2.jpg",
+          fit: "cover",
+          side: "right",
+          title: "My Angel",
+          date: "CHAPTER II",
+          message: "When i said i will be your company, i wouldnt expect that i have a chance to be with you forever, but now here i am beside you."
+        },
+        {
+          imageUrl: "img/3.jpg",
+          fit: "cover",
+          side: "right",
+          title: "Smile",
+          date: "CHAPTER III",
+          message: "The smile, laught, and the tongue coming from you, it melt me on 15000000 celcius from the space"
+        },
+        {
+          imageUrl: "img/4.jpg",
+          fit: "cover",
+          side: "right",
+          title: "Tears",
+          date: "CHAPTER IV",
+          message: "Every tears drops from your eyes, it cut me to thousands pieces"
+        },
+        {
+          imageUrl: "img/5.jpg",
+          fit: "cover",
+          side: "right",
+          title: "My Lullabies",
+          date: "CHAPTER V",
+          message: "The sound of your snore, it lullaby to me, to bring me to sleep, and i dream of you every night"
+        },
+        {
+          imageUrl: "img/6.jpg",
+          fit: "cover",
+          side: "right",
+          title: "Still My Favorite View",
+          date: "CHAPTER VI",
+          message: "From the phone, now in front of my eyes, im so thankful for the universe to bring you to me"
+        }
+      ],
+      finalMessage: {
+        title: "For You, Always",
+        body: "There are so many things i wish i could tell you, and i hope i never leave this world without you beside me, knowing how much you meant to me. Thank you for being part of my life, for all the memories we made, and for giving me a chance to love, to giving me some happiest momenst i'll ever have. I love you always."
+      }
+    };
+
+    /* ============================================================================
+       CORE ENGINE — Bright DOOM Museum Hall, In-World Plaques, Guard Rails,
+       90-deg Wall-Facing Sprite, Auto-Walk State Machine & 15 FPS Binary Roses
+       ============================================================================ */
+    (() => {
+      const canvas = document.getElementById("view");
+      const ctx = canvas.getContext("2d");
+      const stepLabel = document.getElementById("step-label");
+      const hintEl = document.getElementById("hint");
+      const dedicationEl = document.getElementById("dedication");
+      const dedTitle = document.getElementById("dedication-title");
+      const dedBody = document.getElementById("dedication-body");
+      const btnPrev = document.getElementById("btn-prev");
+      const btnNext = document.getElementById("btn-next");
+      const btnMusic = document.getElementById("btn-music");
+
+      /* ==========================================================================
+         BACKGROUND MUSIC (Custom audio file + built-in Web Audio music-box fallback)
+         ponytail: Built-in Web Audio synth avoids external MP3 dependencies out-of-the-box.
+         Ceiling: Simple ambient progression; upgrade path: set GALLERY_CONFIG.music.src.
+         ========================================================================== */
+      const music = (() => {
+        let playing = false;
+        let userMuted = false;
+        let htmlAudio = null;
+        let audioCtx = null;
+        let masterGain = null;
+        let synthTimer = null;
+        let step = 0;
+
+        // Gentle romantic Fmaj7 -> Dm7 -> Bbmaj7 -> C6 music-box arpeggio (Hz)
+        const chords = [
+          [349.23, 440.00, 523.25, 659.25], // Fmaj7
+          [293.66, 349.23, 440.00, 523.25], // Dm7
+          [233.08, 293.66, 349.23, 440.00], // Bbmaj7
+          [261.63, 329.63, 392.00, 440.00]  // C6
+        ];
+
+        const syncBtn = () => {
+          btnMusic.textContent = playing ? "\u266A ON" : "\u266A OFF";
+          btnMusic.classList.toggle("muted", !playing);
+        };
+
+        const playSynthNote = () => {
+          if (!playing || !audioCtx || !masterGain) return;
+          const now = audioCtx.currentTime;
+          const chord = chords[Math.floor(step / 4) % chords.length];
+          const freq = chord[step % 4] * (step % 8 === 7 ? 2 : 1);
+          step++;
+
+          const osc = audioCtx.createOscillator();
+          const noteGain = audioCtx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, now);
+
+          noteGain.gain.setValueAtTime(0.0001, now);
+          noteGain.gain.exponentialRampToValueAtTime(0.24, now + 0.04);
+          noteGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.9);
+
+          osc.connect(noteGain);
+          noteGain.connect(masterGain);
+          osc.start(now);
+          osc.stop(now + 2.0);
+        };
+
+        const startSynth = () => {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          if (!audioCtx) {
+            audioCtx = new AC();
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = "lowpass";
+            filter.frequency.value = 1400;
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = (GALLERY_CONFIG.music?.volume ?? 0.45) * 0.42;
+            masterGain.connect(filter);
+            filter.connect(audioCtx.destination);
+          }
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          playing = true;
+          if (!synthTimer) {
+            playSynthNote();
+            synthTimer = setInterval(playSynthNote, 680);
+          }
+          syncBtn();
+        };
+
+        const start = () => {
+          if (playing) return;
+          const src = GALLERY_CONFIG.music?.src;
+          if (src) {
+            if (!htmlAudio) {
+              htmlAudio = new Audio(encodeURI(src));
+              htmlAudio.loop = true;
+              htmlAudio.volume = Math.max(0, Math.min(1, GALLERY_CONFIG.music.volume ?? 0.45));
+              htmlAudio.onerror = () => { htmlAudio = null; playing = false; startSynth(); };
+            }
+            playing = true;
+            syncBtn();
+            htmlAudio.play().catch(() => { playing = false; startSynth(); });
+          } else {
+            startSynth();
+          }
+        };
+
+        const stop = () => {
+          playing = false;
+          if (htmlAudio) htmlAudio.pause();
+          if (synthTimer) { clearInterval(synthTimer); synthTimer = null; }
+          if (audioCtx && audioCtx.state === "running") audioCtx.suspend();
+          syncBtn();
+        };
+
+        btnMusic.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (playing) { userMuted = true; stop(); }
+          else { userMuted = false; start(); }
+        });
+
+        return {
+          autoStart() { if (!playing && !userMuted) start(); }
+        };
+      })();
+
+      document.getElementById("museum-name").textContent = GALLERY_CONFIG.museumTitle;
+      dedTitle.textContent = GALLERY_CONFIG.finalMessage.title;
+      dedBody.textContent = GALLERY_CONFIG.finalMessage.body;
+
+      // Corridor architectural geometry (curved round rotunda gallery)
+      const HALL_HALF_W = 3.2;
+      const CURVE_R = 14.5; // Centerline radius of the round museum gallery
+      const FLOOR_Y = -1.65;
+      const CEIL_Y = 2.55;
+      const WAINSCOT_Y = -0.92;
+      const EXHIBIT_SPACING = 12;
+      const FIRST_EXHIBIT_Z = 12;
+      const VIEW_OFFSET = 0.45; // Girl stands directly beside the exhibit guard rail
+      const DARK_RUN = 18;
+      const CAM_BACK = 2.25;
+      const CAM_HEIGHT = 0.25; // Chest-to-head foreground camera height
+
+      // Build exhibit data + procedural fallback art + direct in-world wall plaque textures
+      const exhibits = GALLERY_CONFIG.photos.map((p, i) => {
+        const z = FIRST_EXHIBIT_Z + i * EXHIBIT_SPACING;
+        return {
+          ...p,
+          index: i,
+          z,
+          stopZ: z - VIEW_OFFSET,
+          img: null,
+          fallback: createProceduralArtwork(i),
+          plaqueTex: createWallPlaqueTexture(p.title, p.date, p.message)
+        };
+      });
+
+      // Load user-configured images in ANY browser format (.jpg, .png, .webp, .gif, .avif, .svg, URL, base64)
+      exhibits.forEach((ex) => {
+        if (!ex.imageUrl) return;
+        const im = new Image();
+        im.onload = () => { if (im.naturalWidth > 0) ex.img = im; };
+        im.src = ex.imageUrl;
+      });
+
+      const lastExhibitZ = exhibits.length ? exhibits[exhibits.length - 1].z : 12;
+      const darkStartZ = lastExhibitZ + 3;
+      const finaleStopZ = lastExhibitZ + DARK_RUN;
+      const roseWorldZ = finaleStopZ + 5.8;
+
+      // Ordered museum stops: Entrance (0), each Exhibit, and Dark Finale
+      const stops = [
+        { type: "start", z: 0, side: null, exhibit: null },
+        ...exhibits.map((ex) => ({ type: "exhibit", z: ex.stopZ, side: ex.side, exhibit: ex })),
+        { type: "finale", z: finaleStopZ, side: null, exhibit: null }
+      ];
+
+      // Explicit 4-state Auto-Walk & 3D/2D View state machine:
+      // IDLE_AT_EXHIBIT | TURNING_TO_HALL | AUTO_WALKING | TURNING_TO_PICTURE
+      const state = {
+        mode: "IDLE_AT_EXHIBIT",
+        z: 0,
+        speed: 6.8,
+        activeStop: 0,
+        targetStop: 0,
+        walkDir: 0,
+        // 0 = 3D DOOM corridor while walking, 1 = flat 2D wall view when stopped at a picture
+        view2D: 0,
+        turnSide: "left",
+        walkFrame: 0,
+        lastWalkTick: 0,
+        camYaw: 0,
+        camX: 0,
+        finaleVisible: false,
+        hasMoved: false
+      };
+
+      let viewW = 390;
+      let viewH = 844;
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const rect = canvas.getBoundingClientRect();
+        viewW = Math.max(240, Math.round(rect.width));
+        viewH = Math.max(360, Math.round(rect.height));
+        canvas.width = Math.round(viewW * dpr);
+        canvas.height = Math.round(viewH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener("resize", resize);
+      resize();
+
+      /* ==========================================================================
+         IN-WORLD WALL STORY PLAQUE TEXTURE (Rendered directly onto wall, no pop-up)
+         ========================================================================== */
+      function createWallPlaqueTexture(title, date, message) {
+        const c = document.createElement("canvas");
+        c.width = 560;
+        c.height = 220;
+        const g = c.getContext("2d");
+
+        // Warm museum ivory plaque card with double brass border
+        const bg = g.createLinearGradient(0, 0, 0, c.height);
+        bg.addColorStop(0, "#fffdf8");
+        bg.addColorStop(1, "#f2e7d3");
+        g.fillStyle = bg;
+        g.fillRect(0, 0, c.width, c.height);
+
+        g.strokeStyle = "#b08840";
+        g.lineWidth = 8;
+        g.strokeRect(4, 4, c.width - 8, c.height - 8);
+        g.strokeStyle = "#dfd0b4";
+        g.lineWidth = 2;
+        g.strokeRect(14, 14, c.width - 28, c.height - 28);
+
+        // Subtle brass corner mounting rivets
+        g.fillStyle = "#b89046";
+        [[24, 24], [c.width - 24, 24], [24, c.height - 24], [c.width - 24, c.height - 24]].forEach(([rx, ry]) => {
+          g.beginPath(); g.arc(rx, ry, 4, 0, Math.PI * 2); g.fill();
+        });
+
+        // Header row: Title + Chapter date
+        g.fillStyle = "#261b12";
+        g.font = "bold 28px Georgia, 'Times New Roman', serif";
+        g.textBaseline = "top";
+        g.textAlign = "left";
+        g.fillText(title, 34, 28);
+
+        g.fillStyle = "#946f2e";
+        g.font = "bold 17px 'Courier New', monospace";
+        g.textAlign = "right";
+        g.fillText(date, c.width - 34, 34);
+
+        // Divider line
+        g.strokeStyle = "rgba(176, 136, 64, 0.55)";
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(34, 68);
+        g.lineTo(c.width - 34, 68);
+        g.stroke();
+
+        // Word-wrapped romantic story message directly on the wall plaque
+        g.fillStyle = "#33251a";
+        g.font = "23px Georgia, 'Times New Roman', serif";
+        g.textAlign = "left";
+        const words = String(message).split(/\s+/);
+        const maxW = c.width - 68;
+        const lines = [];
+        let line = "";
+        for (const w of words) {
+          const test = line ? `${line} ${w}` : w;
+          if (g.measureText(test).width > maxW && line) {
+            lines.push(line);
+            line = w;
+          } else {
+            line = test;
+          }
+        }
+        if (line) lines.push(line);
+        lines.slice(0, 4).forEach((ln, idx) => {
+          g.fillText(ln, 34, 84 + idx * 31);
+        });
+        return c;
+      }
+
+      /* ==========================================================================
+         PROCEDURAL PIXEL ARTWORK FALLBACKS (Zero external dependencies)
+         ========================================================================== */
+      function createProceduralArtwork(idx) {
+        const c = document.createElement("canvas");
+        c.width = 64;
+        c.height = 80;
+        const g = c.getContext("2d");
+        const themes = [
+          ["#2a183b", "#8a3c6b", "#f48a6b", "#ffe09e"],
+          ["#192338", "#354b6e", "#768ba8", "#f3c77e"],
+          ["#2d1a1f", "#9e483c", "#e88d4f", "#ffe396"],
+          ["#090d24", "#172554", "#334e8c", "#f5f7ff"],
+          ["#24162b", "#6b2d5c", "#c95b7a", "#ffd1b3"],
+          ["#1a1026", "#5e1f47", "#d94e6a", "#ffe6eb"]
+        ];
+        const pal = themes[idx % themes.length];
+
+        for (let y = 0; y < 56; y++) {
+          const t = y / 55;
+          g.fillStyle = t < 0.35 ? pal[0] : t < 0.7 ? pal[1] : pal[2];
+          g.fillRect(0, y, 64, 1);
+        }
+        g.fillStyle = pal[3];
+        const orbX = idx % 2 === 0 ? 32 : 44;
+        const orbY = idx === 3 ? 16 : 36;
+        const orbR = idx === 3 ? 6 : 11;
+        for (let y = -orbR; y <= orbR; y++) {
+          for (let x = -orbR; x <= orbR; x++) {
+            if (x * x + y * y <= orbR * orbR) g.fillRect(orbX + x, orbY + y, 1, 1);
+          }
+        }
+        for (let i = 0; i < 18; i++) {
+          const sx = (i * 23 + idx * 11) % 60 + 2;
+          const sy = (i * 13 + idx * 7) % 30 + 3;
+          g.fillRect(sx, sy, 1, idx === 1 ? 4 : 1);
+        }
+        g.fillStyle = "#160e1d";
+        g.fillRect(0, 52, 64, 28);
+        g.fillStyle = pal[2];
+        for (let y = 55; y < 74; y += 3) {
+          const w = Math.max(4, 24 - (y - 52));
+          g.fillRect(orbX - Math.floor(w / 2), y, w, 1);
+        }
+        g.fillStyle = "#0b0710";
+        g.fillRect(22, 46, 5, 5);
+        g.fillRect(20, 52, 9, 18);
+        g.fillRect(34, 48, 5, 5);
+        g.fillRect(32, 54, 9, 16);
+        g.fillRect(29, 58, 3, 2);
+        g.fillStyle = "#ff5d8f";
+        g.fillRect(29, 40, 2, 2);
+        g.fillRect(32, 40, 2, 2);
+        g.fillRect(29, 42, 5, 2);
+        g.fillRect(30, 44, 3, 1);
+        g.fillRect(31, 45, 1, 1);
+        g.strokeStyle = "rgba(255,240,210,0.22)";
+        g.strokeRect(1.5, 1.5, 61, 77);
+        return c;
+      }
+
+      /* ==========================================================================
+         2D PIXEL SPRITE GIRL (Back View Walking & Facing Picture + 45 deg Pivot)
+         ponytail: Procedural 40x48 pixel sprites instead of external PNGs.
+         Ceiling: ~50px detail; upgrade path: replace buildGirlSprites() with PNGs.
+         ========================================================================== */
+      function buildGirlSprites() {
+        const makeFrame = (drawFn) => {
+          const c = document.createElement("canvas");
+          c.width = 40;
+          c.height = 48;
+          const g = c.getContext("2d");
+          g.imageSmoothingEnabled = false;
+          drawFn(g);
+          return c;
+        };
+
+        const P = {
+          hairDark: "#1c1219",
+          hairMid: "#34202c",
+          hairHi: "#59384b",
+          ribbon: "#5b9bd5",
+          ribbonHi: "#a3d1f7",
+          skin: "#f3c9ad",
+          skinShade: "#d9a487",
+          blush: "#ee8b94",
+          eye: "#1c1219",
+          coat: "#3568a8",
+          coatShade: "#1f4270",
+          coatHi: "#588fd1",
+          collar: "#f7ece0",
+          bag: "#4a3228"
+        };
+        const rect = (g, x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+
+        // 1. BACK_WALK (0 deg): 4-frame bobbing retro walk cycle
+        const backWalk = [0, 1, 2, 3].map((f) => makeFrame((g) => {
+          const bob = f === 1 || f === 3 ? -2 : 0;
+          const sway = f === 1 ? -1 : f === 3 ? 1 : 0;
+          const hairSwing = f === 1 ? 1 : f === 3 ? -1 : 0;
+          const lArmY = f === 1 ? -1 : f === 3 ? 1 : 0;
+          const rArmY = -lArmY;
+
+          rect(g, 6 + sway, 28 + bob + lArmY, 5, 17, P.coatShade);
+          rect(g, 7 + sway, 28 + bob + lArmY, 3, 15, P.coat);
+          rect(g, 29 + sway, 28 + bob + rArmY, 5, 17, P.coatShade);
+          rect(g, 30 + sway, 28 + bob + rArmY, 3, 15, P.coat);
+
+          rect(g, 9 + sway, 26 + bob, 22, 22, P.coatShade);
+          rect(g, 11 + sway, 26 + bob, 18, 22, P.coat);
+          rect(g, 14 + sway, 27 + bob, 12, 4, P.coatHi);
+          rect(g, 15 + sway, 24 + bob, 10, 4, P.collar);
+          for (let i = 0; i < 16; i++) rect(g, 12 + sway + Math.floor(i * 0.9), 26 + bob + i, 2, 2, P.bag);
+
+          rect(g, 17 + sway, 21 + bob, 6, 4, P.skinShade);
+
+          rect(g, 12 + sway, 6 + bob, 16, 16, P.hairDark);
+          rect(g, 13 + sway, 5 + bob, 14, 17, P.hairMid);
+          rect(g, 15 + sway, 8 + bob, 10, 2, P.hairHi);
+          rect(g, 14 + sway, 10 + bob, 3, 4, P.hairHi);
+          rect(g, 23 + sway, 10 + bob, 3, 4, P.hairHi);
+
+          rect(g, 12 + sway + hairSwing, 19 + bob, 16, 12, P.hairDark);
+          rect(g, 13 + sway + hairSwing, 19 + bob, 14, 10, P.hairMid);
+          rect(g, 15 + sway + hairSwing, 22 + bob, 3, 6, P.hairHi);
+          rect(g, 22 + sway + hairSwing, 22 + bob, 3, 6, P.hairHi);
+          rect(g, 16 + sway, 17 + bob, 8, 2, P.ribbon);
+          rect(g, 18 + sway, 16 + bob, 4, 3, P.ribbonHi);
+          rect(g, 17 + sway + hairSwing, 19 + bob, 2, 4, P.ribbon);
+          rect(g, 21 + sway + hairSwing, 19 + bob, 2, 4, P.ribbon);
+        }));
+
+        // 2. TURN_45_RIGHT (brief 45 deg transition frame when pivoting between 3D hall & 2D picture)
+        const turn45Right = makeFrame((g) => {
+          rect(g, 8, 27, 5, 18, P.coatShade);
+          rect(g, 10, 26, 20, 22, P.coat);
+          rect(g, 11, 26, 7, 22, P.coatShade);
+          rect(g, 24, 27, 6, 19, P.coatHi);
+          rect(g, 16, 24, 9, 4, P.collar);
+
+          rect(g, 18, 21, 5, 4, P.skinShade);
+          rect(g, 22, 13, 5, 8, P.skin);
+          rect(g, 25, 16, 2, 2, P.blush);
+          rect(g, 24, 18, 2, 2, P.skinShade);
+
+          rect(g, 11, 6, 16, 15, P.hairDark);
+          rect(g, 12, 5, 14, 15, P.hairMid);
+          rect(g, 14, 8, 9, 2, P.hairHi);
+          rect(g, 10, 18, 13, 13, P.hairDark);
+          rect(g, 11, 18, 11, 11, P.hairMid);
+          rect(g, 13, 21, 3, 6, P.hairHi);
+          rect(g, 13, 16, 7, 2, P.ribbon);
+          rect(g, 15, 15, 3, 3, P.ribbonHi);
+          rect(g, 13, 18, 2, 4, P.ribbon);
+        });
+
+        const mirror = (src) => makeFrame((g) => {
+          g.translate(40, 0);
+          g.scale(-1, 1);
+          g.drawImage(src, 0, 0);
+        });
+
+        return {
+          backWalk,
+          turn45Right,
+          turn45Left: mirror(turn45Right)
+        };
+      }
+      const girlSprites = buildGirlSprites();
+
+      /* ==========================================================================
+         LUSH 15-STEM 3D MICRO-ASCII MATRIX BLOOMING LILIES (Locked 15 FPS)
+         ========================================================================== */
+      const LILY_CHARS = ["0", "1", "*", "+", ":", ".", "v", "Y", "x", "#"];
+
+      function cross3(ax, ay, az, bx, by, bz) {
+        return { x: ay * bz - az * by, y: az * bx - ax * bz, z: ax * by - ay * bx };
+      }
+      function norm3(v) {
+        const len = Math.hypot(v.x, v.y, v.z) || 1;
+        return { x: v.x / len, y: v.y / len, z: v.z / len };
+      }
+
+      function buildLushLilies() {
+        const pts = [];
+        const baseY = 92;
+        const stems = [
+          { yaw: 0.0, pitch: 0.04, len: 145, bloomAt: 0.50, tone: "pink" },
+          { yaw: 0.7, pitch: 0.16, len: 138, bloomAt: 0.52, tone: "magenta" },
+          { yaw: 1.5, pitch: 0.22, len: 132, bloomAt: 0.54, tone: "whitePink" },
+          { yaw: 2.3, pitch: 0.18, len: 140, bloomAt: 0.51, tone: "pink" },
+          { yaw: 3.1, pitch: 0.24, len: 130, bloomAt: 0.55, tone: "magenta" },
+          { yaw: 3.9, pitch: 0.15, len: 136, bloomAt: 0.53, tone: "whitePink" },
+          { yaw: 4.7, pitch: 0.25, len: 128, bloomAt: 0.56, tone: "pink" },
+          { yaw: 5.5, pitch: 0.19, len: 135, bloomAt: 0.52, tone: "magenta" },
+          // Outer fuller ring of lilies
+          { yaw: 0.35, pitch: 0.36, len: 118, bloomAt: 0.57, tone: "whitePink" },
+          { yaw: 1.25, pitch: 0.40, len: 112, bloomAt: 0.59, tone: "pink" },
+          { yaw: 2.15, pitch: 0.38, len: 115, bloomAt: 0.58, tone: "magenta" },
+          { yaw: 3.05, pitch: 0.42, len: 110, bloomAt: 0.60, tone: "whitePink" },
+          { yaw: 3.95, pitch: 0.37, len: 116, bloomAt: 0.57, tone: "pink" },
+          { yaw: 4.85, pitch: 0.41, len: 113, bloomAt: 0.59, tone: "magenta" },
+          { yaw: 5.75, pitch: 0.35, len: 120, bloomAt: 0.56, tone: "whitePink" }
+        ];
+
+        stems.forEach((stem) => {
+          const dirX = Math.sin(stem.pitch) * Math.cos(stem.yaw);
+          const dirY = -Math.cos(stem.pitch);
+          const dirZ = Math.sin(stem.pitch) * Math.sin(stem.yaw);
+
+          const upRef = Math.abs(dirY) > 0.92 ? { x: 1, y: 0, z: 0 } : { x: 0, y: 1, z: 0 };
+          const right = norm3(cross3(dirX, dirY, dirZ, upRef.x, upRef.y, upRef.z));
+          const ortho = norm3(cross3(right.x, right.y, right.z, dirX, dirY, dirZ));
+
+          // 1. Thick volumetric stem (3 radial points per height step)
+          const stemSteps = 34;
+          for (let i = 0; i <= stemSteps; i++) {
+            const t = i / stemSteps;
+            const curve = Math.sin(t * Math.PI * 0.7) * 6;
+            const cx = dirX * stem.len * t + right.x * curve;
+            const cy = baseY + dirY * stem.len * t;
+            const cz = dirZ * stem.len * t + ortho.z * curve;
+
+            for (let ring = 0; ring < 3; ring++) {
+              const ang = (ring / 3) * Math.PI * 2 + i * 0.7;
+              const rad = 1.6 * (1 - t * 0.35);
+              pts.push({
+                x: cx + (right.x * Math.cos(ang) + ortho.x * Math.sin(ang)) * rad,
+                y: cy + (right.y * Math.cos(ang) + ortho.y * Math.sin(ang)) * rad,
+                z: cz + (right.z * Math.cos(ang) + ortho.z * Math.sin(ang)) * rad,
+                shade: 0.55 + Math.cos(ang) * 0.45,
+                type: "stem",
+                growAt: t * 0.45,
+                bloomAt: stem.bloomAt,
+                tone: stem.tone,
+                char: LILY_CHARS[(i + ring) % 5]
+              });
+            }
+          }
+
+          // 2. Dense lance-shaped lily leaves
+          const leafCount = 5;
+          for (let lf = 0; lf < leafCount; lf++) {
+            const hFrac = 0.14 + (lf / leafCount) * 0.58;
+            const anchorX = dirX * stem.len * hFrac;
+            const anchorY = baseY + dirY * stem.len * hFrac;
+            const anchorZ = dirZ * stem.len * hFrac;
+
+            const lfYaw = stem.yaw + lf * 2.35;
+            const outX = right.x * Math.cos(lfYaw) + ortho.x * Math.sin(lfYaw);
+            const outY = right.y * Math.cos(lfYaw) + ortho.y * Math.sin(lfYaw);
+            const outZ = right.z * Math.cos(lfYaw) + ortho.z * Math.sin(lfYaw);
+            const side = cross3(dirX, dirY, dirZ, outX, outY, outZ);
+
+            const leafLen = 36 + (1 - hFrac) * 18;
+            for (let u = 1; u <= 14; u++) {
+              const ut = u / 14;
+              const archUp = Math.sin(ut * Math.PI * 0.75) * 18;
+              const spread = Math.pow(ut, 1.15) * leafLen;
+              const halfWidth = Math.sin(ut * Math.PI) * 5.2;
+              const wSteps = Math.max(1, Math.round(halfWidth / 1.4));
+
+              for (let w = -wSteps; w <= wSteps; w++) {
+                const wt = wSteps === 0 ? 0 : w / wSteps;
+                const cup = Math.abs(wt) * 1.4;
+                pts.push({
+                  x: anchorX + outX * spread + dirX * (archUp + cup) + side.x * wt * halfWidth,
+                  y: anchorY + outY * spread + dirY * (archUp + cup) + side.y * wt * halfWidth,
+                  z: anchorZ + outZ * spread + dirZ * (archUp + cup) + side.z * wt * halfWidth,
+                  shade: 0.5 + (1 - Math.abs(wt)) * 0.5,
+                  type: "leaf",
+                  growAt: hFrac * 0.45 + ut * 0.15,
+                  bloomAt: stem.bloomAt,
+                  tone: stem.tone,
+                  char: ut > 0.8 ? "^" : LILY_CHARS[(u + Math.abs(w) + lf) % 6]
+                });
+              }
+            }
+          }
+
+          // 3. Trumpet lily blossom (6 broad, densely populated curved petals)
+          const tipX = dirX * stem.len + right.x * 6 * Math.sin(Math.PI * 0.7);
+          const tipY = baseY + dirY * stem.len;
+          const tipZ = dirZ * stem.len + ortho.z * 6 * Math.sin(Math.PI * 0.7);
+
+          const petals = 6;
+          for (let p = 0; p < petals; p++) {
+            const pAng = (p / petals) * Math.PI * 2 + (p % 2) * 0.08;
+            const pOutX = right.x * Math.cos(pAng) + ortho.x * Math.sin(pAng);
+            const pOutY = right.y * Math.cos(pAng) + ortho.y * Math.sin(pAng);
+            const pOutZ = right.z * Math.cos(pAng) + ortho.z * Math.sin(pAng);
+            const pSide = cross3(dirX, dirY, dirZ, pOutX, pOutY, pOutZ);
+
+            for (let r = 1; r <= 18; r++) {
+              const rt = r / 18;
+              const petalWidth = Math.sin(Math.pow(rt, 0.78) * Math.PI) * 8.5;
+              const wCount = Math.max(1, Math.round(petalWidth / 1.5));
+
+              for (let w = -wCount; w <= wCount; w++) {
+                const wt = wCount === 0 ? 0 : w / wCount;
+                const edgeHighlight = Math.abs(wt);
+                const midribCup = (1 - wt * wt) * 2.2;
+
+                const budHeight = rt * 36;
+                const budRadius = 2.2 + Math.sin(rt * Math.PI) * 5.2;
+                const closedX = tipX + dirX * budHeight + pOutX * (budRadius + midribCup) + pSide.x * wt * (petalWidth * 0.48);
+                const closedY = tipY + dirY * budHeight + pOutY * (budRadius + midribCup) + pSide.y * wt * (petalWidth * 0.48);
+                const closedZ = tipZ + dirZ * budHeight + pOutZ * (budRadius + midribCup) + pSide.z * wt * (petalWidth * 0.48);
+
+                const trumpetHeight = 32 * Math.sin(rt * Math.PI * 0.62);
+                const flareOut = 3.5 + Math.pow(rt, 1.35) * 29;
+                const openX = tipX + dirX * (trumpetHeight - midribCup) + pOutX * flareOut + pSide.x * wt * petalWidth;
+                const openY = tipY + dirY * (trumpetHeight - midribCup) + pOutY * flareOut + pSide.y * wt * petalWidth;
+                const openZ = tipZ + dirZ * (trumpetHeight - midribCup) + pOutZ * flareOut + pSide.z * wt * petalWidth;
+
+                pts.push({
+                  x: closedX, y: closedY, z: closedZ,
+                  openX, openY, openZ,
+                  rt,
+                  edgeHighlight,
+                  type: "petal",
+                  growAt: 0.42 + rt * 0.10,
+                  bloomAt: stem.bloomAt,
+                  tone: stem.tone,
+                  char: rt > 0.85 ? "*" : LILY_CHARS[(p + r + Math.abs(w)) % LILY_CHARS.length]
+                });
+              }
+            }
+          }
+
+          // 4. Inner lily stamens & anthers
+          for (let st = 0; st < 5; st++) {
+            const sAng = (st / 5) * Math.PI * 2;
+            for (let h = 1; h <= 5; h++) {
+              const ht = h / 5;
+              const rad = ht * 5.5;
+              const len = ht * 22;
+              pts.push({
+                x: tipX + dirX * len + (right.x * Math.cos(sAng) + ortho.x * Math.sin(sAng)) * rad,
+                y: tipY + dirY * len + (right.y * Math.cos(sAng) + ortho.y * Math.sin(sAng)) * rad,
+                z: tipZ + dirZ * len + (right.z * Math.cos(sAng) + ortho.z * Math.sin(sAng)) * rad,
+                type: "stamen",
+                isTip: h === 5,
+                growAt: 0.50,
+                bloomAt: stem.bloomAt,
+                tone: stem.tone,
+                char: h === 5 ? "#" : ":"
+              });
+            }
+          }
+        });
+        return pts;
+      }
+
+      function getLushLilyColor(pt, bloom) {
+        if (pt.type === "stem") return pt.shade > 0.7 ? "#84cc16" : "#4d7c0f";
+        if (pt.type === "leaf") return pt.shade > 0.75 ? "#bef264" : pt.shade > 0.58 ? "#84cc16" : "#3f6212";
+        if (pt.type === "stamen") {
+          if (bloom < 0.3) return "#84cc16";
+          return pt.isTip ? "#fef08a" : "#f5d0fe";
+        }
+        if (bloom < 0.12) return pt.edgeHighlight > 0.65 ? "#d9f99d" : "#84cc16";
+        if (pt.rt < 0.24) return "#a3e635"; // Greenish lily throat at petal base
+        if (pt.edgeHighlight > 0.78 || pt.rt > 0.82) return pt.tone === "whitePink" ? "#ffffff" : "#fae8ff";
+        if (pt.tone === "magenta") return pt.rt > 0.5 ? "#d946ef" : "#86198f";
+        if (pt.tone === "pink") return pt.rt > 0.5 ? "#f472b6" : "#9d174d";
+        return pt.rt > 0.5 ? "#f5d0fe" : "#c026d3";
+      }
+
+      const lilyPoints = buildLushLilies();
+      const roseBuffer = document.createElement("canvas");
+      const roseBufCtx = roseBuffer.getContext("2d");
+      const roseState = {
+        startTime: null,
+        lastTick: 0,
+        tickCount: 0,
+        rainDrops: [],
+        w: 0,
+        h: 0
+      };
+
+      function initLushRain(w, h) {
+        roseState.rainDrops = [];
+        const spacing = 13;
+        const cols = Math.floor(w / spacing);
+        for (let i = 0; i < cols; i++) {
+          const centerNorm = Math.abs(i - cols / 2) / (cols / 2 || 1);
+          if (centerNorm > 0.52 && Math.random() > 0.25) continue;
+          roseState.rainDrops.push({
+            x: i * spacing + spacing * 0.5,
+            y: -Math.random() * h * 0.65,
+            speed: 13 + Math.random() * 14,
+            len: 10 + Math.floor(Math.random() * 14),
+            seed: Math.floor(Math.random() * 100)
+          });
+        }
+      }
+
+      function updateBinaryRoseBuffer(now, scalePx) {
+        const interval = 1000 / Math.max(1, GALLERY_CONFIG.roseFps);
+        const targetW = Math.min(390, Math.max(260, Math.round(scalePx * 2.95)));
+        const targetH = Math.min(430, Math.max(280, Math.round(scalePx * 3.1)));
+        const sizeChanged = roseState.w !== targetW || roseState.h !== targetH;
+
+        if (roseState.startTime === null) {
+          roseState.startTime = now;
+          initLushRain(targetW, targetH);
+        }
+
+        if (!sizeChanged && now - roseState.lastTick < interval) return;
+        if (!sizeChanged) {
+          roseState.lastTick = now;
+          roseState.tickCount++;
+        } else {
+          roseState.w = targetW;
+          roseState.h = targetH;
+          roseBuffer.width = targetW;
+          roseBuffer.height = targetH;
+          initLushRain(targetW, targetH);
+        }
+
+        const g = roseBufCtx;
+        g.clearRect(0, 0, targetW, targetH);
+
+        const elapsed = (now - roseState.startTime) / 1000;
+        const timeline = Math.min(1, elapsed / 7.2);
+        const cx = targetW * 0.5;
+        const cy = targetH * 0.54;
+        const scale = Math.min(targetW, targetH) / 340;
+
+        // 1. Matrix green vertical character streams (opening ~2.5s)
+        const rainFade = Math.max(0, 1 - Math.max(0, (elapsed - 1.5) / 1.6));
+        if (rainFade > 0.01) {
+          g.font = `bold ${Math.max(9, Math.round(11 * scale))}px "Courier New", monospace`;
+          g.textAlign = "center";
+          g.textBaseline = "middle";
+          const floorY = cy + 82 * scale;
+          roseState.rainDrops.forEach((d) => {
+            d.y += d.speed;
+            for (let k = 0; k < d.len; k++) {
+              const py = d.y - k * 12;
+              if (py < 0 || py > floorY) continue;
+              const alpha = (1 - k / d.len) * rainFade;
+              g.fillStyle = k === 0
+                ? `rgba(217, 249, 157, ${alpha.toFixed(2)})`
+                : `rgba(132, 204, 22, ${(alpha * 0.7).toFixed(2)})`;
+              const ch = LILY_CHARS[(d.seed + k + roseState.tickCount) % LILY_CHARS.length];
+              g.fillText(ch, d.x, py);
+            }
+          });
+        }
+
+        // 2. Project & depth-sort the lush micro-ASCII blooming lily bouquet
+        const rotY = elapsed * 0.36;
+        const cosR = Math.cos(rotY);
+        const sinR = Math.sin(rotY);
+        const tilt = 0.24;
+        const cosT = Math.cos(tilt);
+        const sinT = Math.sin(tilt);
+
+        const projected = [];
+        for (let i = 0; i < lilyPoints.length; i++) {
+          const pt = lilyPoints[i];
+          if (timeline < pt.growAt) continue;
+
+          let px = pt.x, py = pt.y, pz = pt.z;
+          let bloom = 0;
+          if (pt.type === "petal" || pt.type === "stamen") {
+            bloom = Math.max(0, Math.min(1, (timeline - pt.bloomAt) / 0.35));
+            bloom = 1 - Math.pow(1 - bloom, 2.3);
+          }
+          if (pt.type === "petal") {
+            px = pt.x + (pt.openX - pt.x) * bloom;
+            py = pt.y + (pt.openY - pt.y) * bloom;
+            pz = pt.z + (pt.openZ - pt.z) * bloom;
+          }
+
+          const rx = px * cosR - pz * sinR;
+          const rz = px * sinR + pz * cosR;
+          const ry = py * cosT - rz * sinT;
+          const fz = py * sinT + rz * cosT;
+          const fov = 380 / (380 + fz);
+
+          projected.push({ sx: cx + rx * fov * scale, sy: cy + ry * fov * scale, z: fz, fov, pt, bloom });
+        }
+
+        projected.sort((a, b) => b.z - a.z);
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        for (let i = 0; i < projected.length; i++) {
+          const item = projected[i];
+          const size = Math.max(5, Math.round(7.5 * item.fov * scale));
+          g.font = `bold ${size}px "Courier New", monospace`;
+          g.fillStyle = getLushLilyColor(item.pt, item.bloom);
+          const ch = Math.random() < 0.05
+            ? LILY_CHARS[Math.floor(Math.random() * LILY_CHARS.length)]
+            : item.pt.char;
+          g.fillText(ch, item.sx, item.sy);
+        }
+      }
+
+      /* ==========================================================================
+         3D PERSPECTIVE PROJECTION, ROUND ROTUNDA HALL, WALL PLAQUES & GUARD RAILS
+         ========================================================================== */
+      const Z_NEAR = 0.25;
+
+      // Map corridor-space (u = lateral, y = height, s = arc distance) onto a round circular gallery
+      function curvePt(u, y, s) {
+        const a = s / CURVE_R;
+        const r = CURVE_R + u; // u < 0 = inner curved wall (left), u > 0 = outer curved wall (right)
+        return [r * Math.cos(a), y, r * Math.sin(a)];
+      }
+
+      function toCam(u, y, s, cam) {
+        const [wx, wy, wz] = curvePt(u, y, s);
+        const dx = wx - cam.wx;
+        const dy = wy - cam.wy;
+        const dz = wz - cam.wz;
+        return {
+          x: dx * cam.rightX + dz * cam.rightZ,
+          y: dy,
+          z: dx * cam.fwdX + dz * cam.fwdZ
+        };
+      }
+
+      function projPoint(u, y, s, cam) {
+        const c = toCam(u, y, s, cam);
+        if (c.z < Z_NEAR) return null;
+        return {
+          x: cam.vpX + (c.x / c.z) * cam.focal,
+          y: cam.vpY - (c.y / c.z) * cam.focal,
+          z: c.z
+        };
+      }
+
+      function clipPolyNear(pts) {
+        const out = [];
+        for (let i = 0; i < pts.length; i++) {
+          const a = pts[i];
+          const b = pts[(i + 1) % pts.length];
+          const aIn = a.z >= Z_NEAR;
+          const bIn = b.z >= Z_NEAR;
+          if (aIn) out.push(a);
+          if (aIn !== bIn) {
+            const t = (Z_NEAR - a.z) / (b.z - a.z);
+            out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: Z_NEAR });
+          }
+        }
+        return out;
+      }
+
+      function drawQuad3D(worldPts, cam, fillStyle, strokeStyle) {
+        const camPts = worldPts.map((p) => toCam(p[0], p[1], p[2], cam));
+        const clipped = clipPolyNear(camPts);
+        if (clipped.length < 3) return;
+        ctx.beginPath();
+        for (let i = 0; i < clipped.length; i++) {
+          const p = clipped[i];
+          const sx = cam.vpX + (p.x / p.z) * cam.focal;
+          const sy = cam.vpY - (p.y / p.z) * cam.focal;
+          if (i === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+        ctx.closePath();
+        if (fillStyle) { ctx.fillStyle = fillStyle; ctx.fill(); }
+        if (strokeStyle) { ctx.strokeStyle = strokeStyle; ctx.lineWidth = 1; ctx.stroke(); }
+      }
+
+      // Classic 1993 DOOM perspective vertical strip projection for wall photos & in-world plaques
+      function drawWallImage(img, wallX, z0, z1, yBot, yTop, cam, lightMul, smooth, crop) {
+        const c0 = toCam(wallX, 0, z0, cam);
+        const c1 = toCam(wallX, 0, z1, cam);
+        if (c0.z < Z_NEAR && c1.z < Z_NEAR) return;
+
+        let u0 = 0, u1 = 1;
+        let p0 = { ...c0 }, p1 = { ...c1 };
+        if (p0.z < Z_NEAR) {
+          const t = (Z_NEAR - p0.z) / (p1.z - p0.z);
+          p0 = { x: p0.x + (p1.x - p0.x) * t, y: 0, z: Z_NEAR };
+          u0 = t;
+        } else if (p1.z < Z_NEAR) {
+          const t = (Z_NEAR - p0.z) / (p1.z - p0.z);
+          p1 = { x: p0.x + (p1.x - p0.x) * t, y: 0, z: Z_NEAR };
+          u1 = t;
+        }
+
+        const sx0 = cam.vpX + (p0.x / p0.z) * cam.focal;
+        const sx1 = cam.vpX + (p1.x / p1.z) * cam.focal;
+        const leftFirst = sx0 <= sx1;
+        const startX = leftFirst ? sx0 : sx1;
+        const endX = leftFirst ? sx1 : sx0;
+        const span = endX - startX;
+        if (span < 2 || endX < 0 || startX > viewW) return;
+
+        const a = leftFirst ? { p: p0, u: u0 } : { p: p1, u: u1 };
+        const b = leftFirst ? { p: p1, u: u1 } : { p: p0, u: u0 };
+        const invZa = 1 / a.p.z, invZb = 1 / b.p.z;
+        const ua = a.u * invZa, ub = b.u * invZb;
+        const yTopA = cam.vpY - ((yTop - cam.y) * invZa) * cam.focal;
+        const yBotA = cam.vpY - ((yBot - cam.y) * invZa) * cam.focal;
+        const yTopB = cam.vpY - ((yTop - cam.y) * invZb) * cam.focal;
+        const yBotB = cam.vpY - ((yBot - cam.y) * invZb) * cam.focal;
+
+        const cols = smooth
+          ? Math.min(240, Math.max(16, Math.ceil(span)))
+          : Math.min(72, Math.max(10, Math.ceil(span / 2.5)));
+        const colW = span / cols;
+        const baseX = crop ? crop.sx : 0;
+        const baseY = crop ? crop.sy : 0;
+        const baseW = crop ? crop.sw : (img.naturalWidth || img.width);
+        const baseH = crop ? crop.sh : (img.naturalHeight || img.height);
+
+        ctx.imageSmoothingEnabled = smooth;
+        for (let i = 0; i < cols; i++) {
+          const t0 = i / cols;
+          const t1 = (i + 1) / cols;
+          const tm = (t0 + t1) * 0.5;
+          const uL = (ua + (ub - ua) * t0) / (invZa + (invZb - invZa) * t0);
+          const uR = (ua + (ub - ua) * t1) / (invZa + (invZb - invZa) * t1);
+          const srcX = baseX + Math.max(0, Math.min(baseW - 1, Math.min(uL, uR) * baseW));
+          const srcW = Math.max(1, Math.min(baseX + baseW - srcX, Math.abs(uR - uL) * baseW));
+          const sx = startX + i * colW;
+          const topY = yTopA + (yTopB - yTopA) * tm;
+          const botY = yBotA + (yBotB - yBotA) * tm;
+          ctx.drawImage(img, srcX, baseY, srcW, baseH, sx, topY, colW + 0.65, Math.max(1, botY - topY));
+        }
+
+        if (lightMul < 0.98) {
+          drawQuad3D(
+            [[wallX, yBot, z0], [wallX, yBot, z1], [wallX, yTop, z1], [wallX, yTop, z0]],
+            cam,
+            `rgba(5,4,8,${(1 - lightMul).toFixed(2)})`
+          );
+        }
+      }
+
+      // Polished brass stanchions + draped crimson velvet rope standing in front of each exhibit
+      function drawGuardRail(ex, cam, lightMul) {
+        const isLeft = ex.side === "left";
+        const railX = isLeft ? -HALL_HALF_W + 0.72 : HALL_HALF_W - 0.72;
+        const zNear = ex.z - 1.24;
+        const zFar = ex.z + 1.24;
+        const postTopY = -0.86;
+        const ropeAttachY = -0.95;
+
+        const pNearBot = projPoint(railX, FLOOR_Y, zNear, cam);
+        const pNearTop = projPoint(railX, postTopY, zNear, cam);
+        const pFarBot = projPoint(railX, FLOOR_Y, zFar, cam);
+        const pFarTop = projPoint(railX, postTopY, zFar, cam);
+
+        // Draw far stanchion first, then velvet rope, then near stanchion (proper depth overlap)
+        const drawStanchion = (bot, top) => {
+          if (!bot || !top) return;
+          const h = Math.max(6, bot.y - top.y);
+          const postW = Math.max(2, h * 0.085);
+          const baseRx = Math.max(4, h * 0.22);
+          const baseRy = Math.max(2, h * 0.065);
+
+          // Soft floor shadow beneath brass base
+          ctx.fillStyle = `rgba(30, 22, 14, ${(0.28 * lightMul).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.ellipse(bot.x, bot.y + 1, baseRx * 1.18, baseRy * 1.15, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Weighted brass base disc
+          ctx.fillStyle = rgbShade(184, 142, 62, lightMul);
+          ctx.beginPath();
+          ctx.ellipse(bot.x, bot.y, baseRx, baseRy, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = rgbShade(110, 80, 28, lightMul);
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
+          // Gleaming brass vertical column
+          const grad = ctx.createLinearGradient(bot.x - postW, top.y, bot.x + postW, top.y);
+          grad.addColorStop(0, rgbShade(142, 106, 42, lightMul));
+          grad.addColorStop(0.45, rgbShade(246, 214, 134, lightMul));
+          grad.addColorStop(1, rgbShade(128, 92, 34, lightMul));
+          ctx.fillStyle = grad;
+          ctx.fillRect(bot.x - postW * 0.5, top.y, postW, h);
+
+          // Brass finial ball top
+          const ballR = Math.max(2.5, postW * 0.92);
+          ctx.fillStyle = rgbShade(238, 202, 118, lightMul);
+          ctx.beginPath();
+          ctx.arc(top.x, top.y, ballR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = rgbShade(255, 246, 206, lightMul);
+          ctx.beginPath();
+          ctx.arc(top.x - ballR * 0.28, top.y - ballR * 0.28, ballR * 0.35, 0, Math.PI * 2);
+          ctx.fill();
+        };
+
+        const farFirst = (pFarBot?.z || 99) >= (pNearBot?.z || 99);
+        if (farFirst) drawStanchion(pFarBot, pFarTop);
+        else drawStanchion(pNearBot, pNearTop);
+
+        // Draped crimson velvet rope catenary between the two stanchions
+        const ropePts = [];
+        const steps = 14;
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const rz = zNear + (zFar - zNear) * t;
+          const sag = 0.26 * 4 * t * (1 - t);
+          const pt = projPoint(railX, ropeAttachY - sag, rz, cam);
+          if (pt) ropePts.push(pt);
+        }
+        if (ropePts.length >= 2) {
+          const avgZ = (ropePts[0].z + ropePts[ropePts.length - 1].z) * 0.5;
+          const thick = Math.max(2.5, Math.min(9, 26 / avgZ));
+          ctx.save();
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          // Shadow edge
+          ctx.strokeStyle = rgbShade(72, 12, 22, lightMul);
+          ctx.lineWidth = thick + 2;
+          ctx.beginPath();
+          ropePts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y + 1) : ctx.lineTo(p.x, p.y + 1));
+          ctx.stroke();
+          // Rich crimson velvet core
+          ctx.strokeStyle = rgbShade(168, 28, 48, lightMul);
+          ctx.lineWidth = thick;
+          ctx.beginPath();
+          ropePts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+          ctx.stroke();
+          // Soft sheen highlight
+          ctx.strokeStyle = rgbShade(224, 92, 112, lightMul * 0.75);
+          ctx.lineWidth = Math.max(1, thick * 0.32);
+          ctx.beginPath();
+          ropePts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y - thick * 0.2) : ctx.lineTo(p.x, p.y - thick * 0.2));
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        if (farFirst) drawStanchion(pNearBot, pNearTop);
+        else drawStanchion(pFarBot, pFarTop);
+      }
+
+      function rgbShade(r, g, b, mul) {
+        const m = Math.max(0.02, Math.min(1.15, mul));
+        return `rgb(${Math.min(255, Math.round(r * m))},${Math.min(255, Math.round(g * m))},${Math.min(255, Math.round(b * m))})`;
+      }
+
+      // Flat 2D straight-on gallery wall view when stopped at an exhibit (real-life girl-to-picture ratio)
+      function renderExhibit2D(ex, alpha) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        const ceilH = Math.round(viewH * 0.085);
+        const wainY = Math.round(viewH * 0.65);
+        const floorY = Math.round(viewH * 0.80);
+
+        // Bright gallery ceiling & crown molding
+        ctx.fillStyle = "#e6dfd4";
+        ctx.fillRect(0, 0, viewW, ceilH);
+        ctx.fillStyle = "#d5cab8";
+        ctx.fillRect(0, ceilH - 10, viewW, 10);
+
+        // Gallery-white wall (#faf7f2)
+        ctx.fillStyle = "#faf7f2";
+        ctx.fillRect(0, ceilH, viewW, wainY - ceilH);
+
+        // Soft overhead museum spotlight wash illuminating artwork & plaque
+        const spot = ctx.createRadialGradient(viewW * 0.5, viewH * 0.25, 16, viewW * 0.5, viewH * 0.30, viewW * 0.72);
+        spot.addColorStop(0, "rgba(255, 252, 238, 0.85)");
+        spot.addColorStop(0.65, "rgba(250, 245, 232, 0.25)");
+        spot.addColorStop(1, "rgba(215, 205, 188, 0.22)");
+        ctx.fillStyle = spot;
+        ctx.fillRect(0, ceilH, viewW, wainY - ceilH);
+
+        // Light-oak wainscoting, crisp chair rail & polished gallery floor
+        ctx.fillStyle = "#b59571";
+        ctx.fillRect(0, wainY, viewW, floorY - wainY);
+        ctx.fillStyle = "#d8be96";
+        ctx.fillRect(0, wainY - 6, viewW, 10);
+        ctx.fillStyle = "#8a6d4d";
+        ctx.fillRect(0, wainY + 4, viewW, 2);
+
+        ctx.fillStyle = "#dcc7a9";
+        ctx.fillRect(0, floorY, viewW, viewH - floorY);
+        ctx.fillStyle = "#efe8dc";
+        ctx.fillRect(0, floorY + 28, viewW, viewH - floorY - 28);
+        ctx.fillStyle = "#c6a056";
+        ctx.fillRect(0, floorY + 24, viewW, 4);
+
+        // Real-life scaled museum frame automatically matching each photo's natural aspect ratio (zero face crop)
+        const art = ex.img || ex.fallback;
+        const natW = art.naturalWidth || art.width || 64;
+        const natH = art.naturalHeight || art.height || 80;
+        const maxPicW = viewW * 0.52;
+        const maxPicH = viewH * 0.27;
+        const fitScale = Math.min(maxPicW / natW, maxPicH / natH);
+        const picW = Math.round(natW * fitScale);
+        const picH = Math.round(natH * fitScale);
+        const picX = Math.round(viewW * 0.5 - picW * 0.5);
+        const picY = Math.round(viewH * 0.115 + (maxPicH - picH) * 0.4);
+        const framePad = 10;
+
+        // Soft wall drop shadow behind frame
+        ctx.fillStyle = "rgba(42, 30, 18, 0.18)";
+        ctx.fillRect(picX - framePad + 5, picY - framePad + 7, picW + framePad * 2, picH + framePad * 2);
+
+        // Ornate gold-and-wood museum frame
+        const fGrad = ctx.createLinearGradient(picX - framePad, picY - framePad, picX + picW + framePad, picY + picH + framePad);
+        fGrad.addColorStop(0, "#e6c47a");
+        fGrad.addColorStop(0.5, "#b98e3f");
+        fGrad.addColorStop(1, "#876122");
+        ctx.fillStyle = fGrad;
+        ctx.fillRect(picX - framePad, picY - framePad, picW + framePad * 2, picH + framePad * 2);
+        ctx.strokeStyle = "#6c4b18";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(picX - framePad + 0.5, picY - framePad + 0.5, picW + framePad * 2 - 1, picH + framePad * 2 - 1);
+        ctx.fillStyle = "#261d14";
+        ctx.fillRect(picX - 3, picY - 3, picW + 6, picH + 6);
+
+        ctx.imageSmoothingEnabled = !!ex.img;
+        ctx.drawImage(art, picX, picY, picW, picH);
+
+        // Direct in-world wall story plaque mounted flat directly beneath the frame (razor-sharp, zero pop-up)
+        const plqW = Math.round(Math.min(viewW * 0.78, 316));
+        const plqH = Math.round(plqW * (220 / 560));
+        const plqX = Math.round(viewW * 0.5 - plqW * 0.5);
+        const plqY = picY + picH + framePad + 16;
+
+        ctx.fillStyle = "rgba(40, 28, 16, 0.14)";
+        ctx.fillRect(plqX + 3, plqY + 4, plqW, plqH);
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(ex.plaqueTex, plqX, plqY, plqW, plqH);
+
+        // Little brass stanchions & draped crimson velvet guard rail standing in front of wall below plaque
+        const railL = Math.round(viewW * 0.14);
+        const railR = Math.round(viewW * 0.86);
+        const railTopY = Math.max(plqY + plqH + 22, Math.round(viewH * 0.56));
+        const railBotY = Math.round(floorY + 14);
+        const ropeAttachY = railTopY + 14;
+        const ropeMidY = ropeAttachY + 34;
+
+        const drawFlatPost = (px) => {
+          // Floor shadow & weighted brass disc base
+          ctx.fillStyle = "rgba(32, 22, 14, 0.25)";
+          ctx.beginPath();
+          ctx.ellipse(px, railBotY + 3, 22, 6, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#bc9142";
+          ctx.beginPath();
+          ctx.ellipse(px, railBotY, 19, 5.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#77561e";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
+          // Shaded brass vertical post
+          const pGrad = ctx.createLinearGradient(px - 5, railTopY, px + 5, railTopY);
+          pGrad.addColorStop(0, "#8e6a2a");
+          pGrad.addColorStop(0.45, "#f7d98e");
+          pGrad.addColorStop(1, "#7d591f");
+          ctx.fillStyle = pGrad;
+          ctx.fillRect(px - 4.5, railTopY, 9, railBotY - railTopY);
+
+          // Brass finial ball
+          ctx.fillStyle = "#e8c474";
+          ctx.beginPath();
+          ctx.arc(px, railTopY, 8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#fff5d2";
+          ctx.beginPath();
+          ctx.arc(px - 2.5, railTopY - 2.5, 2.8, 0, Math.PI * 2);
+          ctx.fill();
+        };
+
+        // Draped crimson velvet rope catenary
+        ctx.lineCap = "round";
+        ctx.strokeStyle = "#520d19";
+        ctx.lineWidth = 11;
+        ctx.beginPath();
+        ctx.moveTo(railL, ropeAttachY + 2);
+        ctx.quadraticCurveTo(viewW * 0.5, ropeMidY + 2, railR, ropeAttachY + 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#a81c30";
+        ctx.lineWidth = 8.5;
+        ctx.beginPath();
+        ctx.moveTo(railL, ropeAttachY);
+        ctx.quadraticCurveTo(viewW * 0.5, ropeMidY, railR, ropeAttachY);
+        ctx.stroke();
+
+        ctx.strokeStyle = "rgba(232, 108, 128, 0.72)";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(railL, ropeAttachY - 2);
+        ctx.quadraticCurveTo(viewW * 0.5, ropeMidY - 2, railR, ropeAttachY - 2);
+        ctx.stroke();
+
+        drawFlatPost(railL);
+        drawFlatPost(railR);
+
+        ctx.restore();
+      }
+
+      function renderScene(now) {
+        // Smooth lighting fade from bright gallery (#faf7f2) into dark finale chamber (#050408)
+        const darkT = Math.max(0, Math.min(1, (state.z - darkStartZ) / (finaleStopZ - darkStartZ - 1.5)));
+        const galleryLight = 1 - darkT * 0.97;
+
+        const camS = state.z - CAM_BACK;
+        const [camWx, camWy, camWz] = curvePt(state.camX, CAM_HEIGHT, camS);
+        // Look along the round gallery tangent; smoothly center on the floating roses in the finale room
+        const camHeading = (state.z + 2.8 * darkT) / CURVE_R - state.camYaw;
+        const cam = {
+          wx: camWx,
+          wy: camWy,
+          wz: camWz,
+          y: CAM_HEIGHT,
+          s: camS,
+          fwdX: -Math.sin(camHeading),
+          fwdZ: Math.cos(camHeading),
+          rightX: Math.cos(camHeading),
+          rightZ: Math.sin(camHeading),
+          vpX: viewW * 0.5,
+          vpY: viewH * 0.38,
+          focal: viewW * 0.98
+        };
+
+        // Deep backdrop clear (#050408)
+        ctx.fillStyle = "#050408";
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        // Helper to draw a single 3D curved-wall exhibit (picture + plaque + brass/velvet guard rail)
+        const drawExhibit3D = (ex) => {
+          const isLeft = ex.side === "left";
+          // Slight radial inset prevents chord sagitta clipping against the curved rotunda wall
+          const wu = isLeft ? -HALL_HALF_W + 0.11 : HALL_HALF_W - 0.11;
+          const art = ex.img || ex.fallback;
+          const natW = art.naturalWidth || art.width || 64;
+          const natH = art.naturalHeight || art.height || 80;
+          const fit3D = Math.min(1.92 / natW, 1.32 / natH);
+          const halfSpan = (natW * fit3D) * 0.5;
+          const halfH = (natH * fit3D) * 0.5;
+          const zA = ex.z - halfSpan;
+          const zB = ex.z + halfSpan;
+          const fBot = 1.04 - halfH;
+          const fTop = 1.04 + halfH;
+
+          // Backface cull paintings facing away behind the curved inner rotunda wall
+          const cA = toCam(wu, 0, zA, cam);
+          const cB = toCam(wu, 0, zB, cam);
+          if (cA.z < Z_NEAR && cB.z < Z_NEAR) return;
+          if (cA.z >= Z_NEAR && cB.z >= Z_NEAR) {
+            const sxA = cA.x / cA.z;
+            const sxB = cB.x / cB.z;
+            if (isLeft && sxB <= sxA) return;
+            if (!isLeft && sxA <= sxB) return;
+          }
+
+          const dist = Math.max(1, ex.z - cam.s);
+          const lightMul = Math.min(1, Math.max(0.26, (1 - dist / 46) * galleryLight));
+
+          if (galleryLight > 0.2) {
+            drawQuad3D(
+              [[wu, -0.92, zA - 0.35], [wu, -0.92, zB + 0.35], [wu, fTop + 0.28, zB + 0.35], [wu, fTop + 0.28, zA - 0.35]],
+              cam,
+              `rgba(255, 250, 232, ${(0.2 * galleryLight).toFixed(2)})`
+            );
+          }
+
+          // Ornate gold-and-wood museum frame
+          drawQuad3D(
+            [[wu, fBot - 0.10, zA - 0.11], [wu, fBot - 0.10, zB + 0.11], [wu, fTop + 0.10, zB + 0.11], [wu, fTop + 0.10, zA - 0.11]],
+            cam,
+            rgbShade(198, 156, 76, lightMul),
+            rgbShade(116, 82, 30, lightMul)
+          );
+          drawQuad3D(
+            [[wu, fBot - 0.03, zA - 0.03], [wu, fBot - 0.03, zB + 0.03], [wu, fTop + 0.03, zB + 0.03], [wu, fTop + 0.03, zA - 0.03]],
+            cam,
+            rgbShade(42, 32, 22, lightMul)
+          );
+
+          if (isLeft) drawWallImage(art, wu, zA, zB, fBot, fTop, cam, lightMul, !!ex.img);
+          else drawWallImage(art, wu, zB, zA, fBot, fTop, cam, lightMul, !!ex.img);
+
+          // Direct in-world wall story plaque mounted right underneath frame
+          const pTop = Math.min(0.26, fBot - 0.15);
+          const pBot = pTop - 0.74;
+          const pzA = ex.z - 1.18;
+          const pzB = ex.z + 1.18;
+          if (isLeft) drawWallImage(ex.plaqueTex, wu, pzA, pzB, pBot, pTop, cam, lightMul, true);
+          else drawWallImage(ex.plaqueTex, wu, pzB, pzA, pBot, pTop, cam, lightMul, true);
+
+          drawGuardRail(ex, cam, lightMul);
+        };
+
+        // Round gallery segments (fine 2-unit slices for smooth circular curve, back-to-front painter's order)
+        const segLen = 2;
+        const minSeg = Math.max(-3, Math.floor((cam.s - 2) / segLen));
+        const maxSeg = Math.min(Math.ceil((roseWorldZ + 6) / segLen), minSeg + 16);
+
+        for (let s = maxSeg; s >= minSeg; s--) {
+          const z0 = s * segLen;
+          const z1 = z0 + segLen;
+          const midZ = (z0 + z1) * 0.5;
+          const dist = Math.max(0.5, midZ - cam.s);
+
+          const segDark = Math.max(0, Math.min(1, (midZ - darkStartZ) / (finaleStopZ - darkStartZ - 1)));
+          const distFog = Math.max(0.24, 1 - dist / 46);
+          const lit = distFog * (1 - segDark * 0.96) * (0.04 + 0.96 * galleryLight);
+          const tileTone = (Math.floor(s / 2) % 2 === 0) ? 1 : 0.96;
+
+          // Bright gallery ceiling + luminous curved skylight panels
+          drawQuad3D(
+            [[-HALL_HALF_W, CEIL_Y, z0], [HALL_HALF_W, CEIL_Y, z0], [HALL_HALF_W, CEIL_Y, z1], [-HALL_HALF_W, CEIL_Y, z1]],
+            cam,
+            rgbShade(232, 226, 216, lit * tileTone)
+          );
+          if (((s % 4) + 4) % 4 === 2 && segDark < 0.72) {
+            const panelAlpha = (1 - segDark) * Math.min(1, distFog * 1.1) * galleryLight;
+            drawQuad3D(
+              [[-1.05, CEIL_Y - 0.01, z0 + 0.15], [1.05, CEIL_Y - 0.01, z0 + 0.15], [1.05, CEIL_Y - 0.01, z1 - 0.15], [-1.05, CEIL_Y - 0.01, z1 - 0.15]],
+              cam,
+              `rgba(255, 253, 245, ${(0.96 * panelAlpha).toFixed(2)})`,
+              `rgba(205, 194, 175, ${(0.45 * panelAlpha).toFixed(2)})`
+            );
+          }
+
+          // Polished light-oak & cream-marble curved floor walkway
+          drawQuad3D(
+            [[-HALL_HALF_W, FLOOR_Y, z0], [HALL_HALF_W, FLOOR_Y, z0], [HALL_HALF_W, FLOOR_Y, z1], [-HALL_HALF_W, FLOOR_Y, z1]],
+            cam,
+            rgbShade(218, 198, 168, lit * tileTone),
+            `rgba(166, 144, 114, ${(0.14 * lit).toFixed(2)})`
+          );
+          drawQuad3D(
+            [[-1.38, FLOOR_Y + 0.01, z0], [1.38, FLOOR_Y + 0.01, z0], [1.38, FLOOR_Y + 0.01, z1], [-1.38, FLOOR_Y + 0.01, z1]],
+            cam,
+            rgbShade(242, 236, 225, lit * tileTone)
+          );
+          drawQuad3D(
+            [[-1.44, FLOOR_Y + 0.014, z0], [-1.36, FLOOR_Y + 0.014, z0], [-1.36, FLOOR_Y + 0.014, z1], [-1.44, FLOOR_Y + 0.014, z1]],
+            cam,
+            rgbShade(198, 160, 86, lit)
+          );
+          drawQuad3D(
+            [[1.36, FLOOR_Y + 0.014, z0], [1.44, FLOOR_Y + 0.014, z0], [1.44, FLOOR_Y + 0.014, z1], [1.36, FLOOR_Y + 0.014, z1]],
+            cam,
+            rgbShade(198, 160, 86, lit)
+          );
+
+          if (((s % 4) + 4) % 4 === 2 && segDark < 0.7) {
+            drawQuad3D(
+              [[-1.2, FLOOR_Y + 0.018, z0 + 0.2], [1.2, FLOOR_Y + 0.018, z0 + 0.2], [1.2, FLOOR_Y + 0.018, z1 - 0.2], [-1.2, FLOOR_Y + 0.018, z1 - 0.2]],
+              cam,
+              `rgba(255, 252, 240, ${(0.22 * (1 - segDark) * galleryLight).toFixed(2)})`
+            );
+          }
+
+          // Draw outer wall (+HALL_HALF_W) before inner wall (-HALL_HALF_W) so curved inner wall cleanly occludes bends
+          [HALL_HALF_W, -HALL_HALF_W].forEach((wu) => {
+            const wallShade = wu > 0 ? 1.0 : 0.93; // Subtle shading difference emphasizes circular curvature
+            drawQuad3D(
+              [[wu, WAINSCOT_Y, z0], [wu, WAINSCOT_Y, z1], [wu, CEIL_Y, z1], [wu, CEIL_Y, z0]],
+              cam,
+              rgbShade(250, 247, 242, lit * tileTone * wallShade),
+              `rgba(182, 168, 146, ${(0.14 * lit).toFixed(2)})`
+            );
+            drawQuad3D(
+              [[wu, CEIL_Y - 0.14, z0], [wu, CEIL_Y - 0.14, z1], [wu, CEIL_Y, z1], [wu, CEIL_Y, z0]],
+              cam,
+              rgbShade(224, 214, 198, lit * wallShade)
+            );
+            drawQuad3D(
+              [[wu, FLOOR_Y, z0], [wu, FLOOR_Y, z1], [wu, WAINSCOT_Y, z1], [wu, WAINSCOT_Y, z0]],
+              cam,
+              rgbShade(178, 148, 114, lit * tileTone * wallShade),
+              `rgba(116, 92, 66, ${(0.16 * lit).toFixed(2)})`
+            );
+            drawQuad3D(
+              [[wu, WAINSCOT_Y - 0.05, z0], [wu, WAINSCOT_Y - 0.05, z1], [wu, WAINSCOT_Y + 0.05, z1], [wu, WAINSCOT_Y + 0.05, z0]],
+              cam,
+              rgbShade(214, 188, 148, lit * wallShade)
+            );
+          });
+
+          // Draw any exhibit anchored at this arc segment so nearer curved walls naturally occlude upcoming art
+          for (let i = 0; i < exhibits.length; i++) {
+            const ex = exhibits[i];
+            if (Math.floor((ex.z - 1.3) / segLen) === s) drawExhibit3D(ex);
+          }
+        }
+
+        // Finale overhead volumetric spotlight + locked 15 FPS lush 3D micro-ASCII blooming lilies
+        // Smoothly revealed ONLY after entering the darkened finale corridor (fixes mid-hall pop-in)
+        const roseReveal = Math.max(0, Math.min(1, (darkT - 0.12) / 0.68));
+        if (roseReveal <= 0.01) roseState.startTime = null; // Reset bloom timeline when outside dark chamber
+        const roseCam = toCam(0, 0.35, roseWorldZ, cam);
+        if (roseReveal > 0.01 && roseCam.z > 0.6) {
+          const rx = cam.vpX + (roseCam.x / roseCam.z) * cam.focal;
+          const ry = cam.vpY - (roseCam.y / roseCam.z) * cam.focal;
+          const ceilP = toCam(0, CEIL_Y, roseWorldZ, cam);
+          const floorP = toCam(0, FLOOR_Y, roseWorldZ, cam);
+          const topY = cam.vpY - (ceilP.y / ceilP.z) * cam.focal;
+          const botY = cam.vpY - (floorP.y / floorP.z) * cam.focal;
+          const scalePx = (1.75 / roseCam.z) * cam.focal;
+          const spotAlpha = roseReveal;
+
+          // Volumetric downward spotlight cone
+          ctx.save();
+          const coneGrad = ctx.createLinearGradient(rx, topY, rx, botY);
+          coneGrad.addColorStop(0, `rgba(255, 248, 236, ${(0.45 * spotAlpha).toFixed(2)})`);
+          coneGrad.addColorStop(0.55, `rgba(210, 198, 255, ${(0.14 * spotAlpha).toFixed(2)})`);
+          coneGrad.addColorStop(1, "rgba(180, 170, 255, 0)");
+          ctx.fillStyle = coneGrad;
+          ctx.beginPath();
+          ctx.moveTo(rx - scalePx * 0.22, topY);
+          ctx.lineTo(rx + scalePx * 0.22, topY);
+          ctx.lineTo(rx + scalePx * 1.48, botY);
+          ctx.lineTo(rx - scalePx * 1.48, botY);
+          ctx.closePath();
+          ctx.fill();
+
+          // Overhead spotlight lamp glow
+          const lampR = Math.max(8, scalePx * 0.25);
+          const lampGrad = ctx.createRadialGradient(rx, topY + 2, 1, rx, topY + 2, lampR);
+          lampGrad.addColorStop(0, `rgba(255,255,255,${(0.95 * spotAlpha).toFixed(2)})`);
+          lampGrad.addColorStop(1, "rgba(255,230,200,0)");
+          ctx.fillStyle = lampGrad;
+          ctx.fillRect(rx - lampR, topY - lampR, lampR * 2, lampR * 2);
+
+          // Subtle glowing bouquet reflection pool on dark floor below
+          const refGrad = ctx.createRadialGradient(rx, botY, 2, rx, botY, scalePx * 1.25);
+          refGrad.addColorStop(0, `rgba(255, 110, 165, ${(0.22 * spotAlpha).toFixed(2)})`);
+          refGrad.addColorStop(0.5, `rgba(120, 170, 255, ${(0.12 * spotAlpha).toFixed(2)})`);
+          refGrad.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = refGrad;
+          ctx.beginPath();
+          ctx.ellipse(rx, botY, scalePx * 1.25, Math.max(6, scalePx * 0.16), 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Strictly 15 FPS parametric binary rose cluster (smooth alpha fade-in, zero pop-in)
+          updateBinaryRoseBuffer(now, scalePx);
+          ctx.globalAlpha = roseReveal;
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(
+            roseBuffer,
+            Math.round(rx - roseBuffer.width * 0.5),
+            Math.round(ry - roseBuffer.height * 0.45)
+          );
+
+          // Gentle falling sparkles coming down through the spotlight beam onto the binary roses
+          drawFinaleSparkles(rx, topY, botY, scalePx, roseReveal);
+          ctx.restore();
+        }
+
+        // Transition cleanly to flat 2D straight-on gallery wall view when stopped at an exhibit
+        const curStop = stops[state.activeStop];
+        if (state.view2D > 0.01 && curStop && curStop.type === "exhibit") {
+          const ease2D = state.view2D * state.view2D * (3 - 2 * state.view2D);
+          renderExhibit2D(curStop.exhibit, ease2D);
+        }
+
+        // Subtle edge vignette (gentle in bright gallery, dramatic in dark finale room)
+        const vig = ctx.createRadialGradient(viewW * 0.5, viewH * 0.44, viewW * 0.28, viewW * 0.5, viewH * 0.5, viewH * 0.72);
+        vig.addColorStop(0, "rgba(0,0,0,0)");
+        vig.addColorStop(1, `rgba(5,4,8,${(0.12 + darkT * 0.68).toFixed(2)})`);
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        // 3rd-person protagonist 2D pixel sprite in lower-center foreground (real-life bigger proportion)
+        // Shows her BACK while walking in 3D AND while stopped facing the picture in 2D,
+        // with a brief 45 deg pivot frame during the 3D <-> 2D turn transition
+        let sprite = girlSprites.backWalk[state.walkFrame];
+        if (state.view2D > 0.12 && state.view2D < 0.78) {
+          sprite = state.turnSide === "left" ? girlSprites.turn45Left : girlSprites.turn45Right;
+        }
+
+        const sprScale = Math.max(3, Math.round(Math.min((viewW * 0.54) / sprite.width, (viewH * 0.29) / sprite.height)));
+        const sprW = sprite.width * sprScale;
+        const sprH = sprite.height * sprScale;
+        const sprX = Math.round(viewW * 0.5 - sprW * 0.5);
+        const sprY = Math.round(viewH - sprH - 52);
+
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        if (darkT > 0.05) {
+          const rimGrad = ctx.createRadialGradient(
+            sprX + sprW * 0.5, sprY + sprH * 0.28, sprW * 0.1,
+            sprX + sprW * 0.5, sprY + sprH * 0.35, sprW * 0.58
+          );
+          rimGrad.addColorStop(0, `rgba(215, 200, 255, ${(0.3 * darkT).toFixed(2)})`);
+          rimGrad.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = rimGrad;
+          ctx.fillRect(sprX - 24, sprY - 24, sprW + 48, sprH + 48);
+          ctx.restore();
+          drawDarkenedSprite(sprite, sprX, sprY, sprW, sprH, darkT);
+        } else {
+          ctx.drawImage(sprite, sprX, sprY, sprW, sprH);
+          ctx.restore();
+        }
+      }
+
+      const sprTint = document.createElement("canvas");
+      sprTint.width = 40;
+      sprTint.height = 48;
+      const sprTintCtx = sprTint.getContext("2d");
+      function drawDarkenedSprite(sprite, x, y, w, h, darkT) {
+        sprTintCtx.clearRect(0, 0, 40, 48);
+        sprTintCtx.globalCompositeOperation = "source-over";
+        sprTintCtx.drawImage(sprite, 0, 0);
+        sprTintCtx.globalCompositeOperation = "source-atop";
+        sprTintCtx.fillStyle = `rgba(6, 4, 12, ${(darkT * 0.85).toFixed(2)})`;
+        sprTintCtx.fillRect(0, 0, 40, 48);
+        sprTintCtx.fillStyle = `rgba(225, 215, 255, ${(darkT * 0.35).toFixed(2)})`;
+        sprTintCtx.fillRect(12, 5, 16, 2);
+        sprTintCtx.fillRect(9, 26, 22, 2);
+
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(sprTint, x, y, w, h);
+        ctx.restore();
+      }
+
+      /* ==========================================================================
+         AUTO-WALK & FULL-TURN STATE MACHINE
+         ========================================================================== */
+      // Falling twinkling 4-point star sparkles descending through the finale spotlight beam (15 FPS)
+      const finaleSparkles = (() => {
+        const colors = ["#ffffff", "#fff0b8", "#ffb3ca", "#b8e8ff"];
+        let seed = 9001;
+        const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+        return Array.from({ length: 16 }, (_, i) => ({
+          u: (rand() - 0.5) * 2.1, // horizontal spread inside/around spotlight cone
+          y: rand(),               // 0 (top lamp) -> 1 (dark floor)
+          speed: 0.004 + rand() * 0.007,
+          swayAmp: 2.5 + rand() * 6,
+          phase: rand() * Math.PI * 2,
+          size: 1.6 + rand() * 2.4,
+          color: colors[i % colors.length]
+        }));
+      })();
+      let lastSparkleTick = -1;
+
+      function drawFinaleSparkles(rx, topY, botY, scalePx, revealAlpha) {
+        // Advance sparkle fall & twinkle on the exact 15 FPS finale tick
+        if (lastSparkleTick !== roseState.tickCount) {
+          lastSparkleTick = roseState.tickCount;
+          for (let i = 0; i < finaleSparkles.length; i++) {
+            const sp = finaleSparkles[i];
+            sp.y += sp.speed;
+            if (sp.y > 1.02) sp.y = -0.02;
+          }
+        }
+
+        const spanH = Math.max(80, botY - topY);
+        for (let i = 0; i < finaleSparkles.length; i++) {
+          const sp = finaleSparkles[i];
+          // Cone widens naturally as sparkles fall from lamp toward the roses & floor
+          const coneHalfW = scalePx * (0.28 + sp.y * 1.15);
+          const sx = Math.round(rx + sp.u * coneHalfW * 0.55 + Math.sin(roseState.tickCount * 0.16 + sp.phase) * sp.swayAmp);
+          const sy = Math.round(topY + sp.y * spanH);
+
+          const edgeFade = Math.min(1, sp.y * 5) * Math.min(1, (1 - sp.y) * 4.5);
+          const twinkle = 0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin(roseState.tickCount * 0.38 + sp.phase), 2);
+          const alpha = Math.max(0, Math.min(1, revealAlpha * edgeFade * twinkle));
+          if (alpha < 0.05) continue;
+
+          const r = sp.size * (0.75 + 0.45 * twinkle);
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = sp.color;
+          // Crisp 4-point star sparkle + bright center pixel
+          ctx.fillRect(sx - r, sy - 0.6, r * 2, 1.2);
+          ctx.fillRect(sx - 0.6, sy - r, 1.2, r * 2);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(sx - 1, sy - 1, 2, 2);
+        }
+      }
+
+      function triggerAutoWalk(dir) {
+        music.autoStart();
+        const nextIdx = Math.max(0, Math.min(stops.length - 1, state.targetStop + dir));
+        if (nextIdx === state.targetStop && state.mode === "IDLE_AT_EXHIBIT") return;
+
+        if (!state.hasMoved) {
+          state.hasMoved = true;
+          hintEl.classList.add("hidden");
+        }
+        state.targetStop = nextIdx;
+        state.walkDir = Math.sign(stops[nextIdx].z - state.z);
+        if (state.walkDir === 0) {
+          state.mode = "IDLE_AT_EXHIBIT";
+          return;
+        }
+        // If currently in 2D exhibit view, pivot smoothly back into the 3D corridor first
+        state.mode = state.view2D > 0.02 ? "TURNING_TO_HALL" : "AUTO_WALKING";
+      }
+
+      function syncHud() {
+        const cur = stops[state.activeStop];
+        const walking = state.mode === "TURNING_TO_HALL" || state.mode === "AUTO_WALKING";
+
+        if (state.mode === "IDLE_AT_EXHIBIT" && cur.type === "exhibit") {
+          stepLabel.textContent = `${String(cur.exhibit.index + 1).padStart(2, "0")} / ${String(exhibits.length).padStart(2, "0")}`;
+        } else if (state.mode === "IDLE_AT_EXHIBIT" && cur.type === "finale") {
+          stepLabel.textContent = "FINALE";
+        } else if (state.z < 1.5 && !walking) {
+          stepLabel.textContent = "ENTRANCE";
+        } else if (walking) {
+          stepLabel.textContent = "WALKING...";
+        }
+
+        const showFinale = state.mode === "IDLE_AT_EXHIBIT" && cur.type === "finale";
+        if (showFinale !== state.finaleVisible) {
+          state.finaleVisible = showFinale;
+          dedicationEl.classList.toggle("visible", showFinale);
+        }
+
+        // Visual button feedback while auto-walking vs resting at an exhibit
+        btnPrev.classList.toggle("walking", walking && state.walkDir < 0);
+        btnNext.classList.toggle("walking", walking && state.walkDir > 0);
+        btnPrev.textContent = walking && state.walkDir < 0 ? "< WALKING..." : "< PREVIOUS";
+        btnNext.textContent = walking && state.walkDir > 0 ? "WALKING... >" : "NEXT >";
+        btnPrev.disabled = state.targetStop === 0 && !walking;
+        btnNext.disabled = state.targetStop === stops.length - 1 && !walking;
+      }
+
+      function update(dt, now) {
+        // 10 FPS retro sprite walk cycle stepping
+        const walkInterval = 1000 / Math.max(1, GALLERY_CONFIG.walkFps);
+        if (now - state.lastWalkTick >= walkInterval) {
+          state.lastWalkTick = now;
+          if (state.mode === "AUTO_WALKING") {
+            state.walkFrame = (state.walkFrame + 1) % 4;
+          } else {
+            state.walkFrame = 0;
+          }
+        }
+
+        // Smooth 3D corridor <-> 2D flat exhibit wall pivot
+        if (state.mode === "TURNING_TO_HALL") {
+          state.view2D = Math.max(0, state.view2D - dt * 3.4);
+          if (state.view2D <= 0) state.mode = "AUTO_WALKING";
+        } else if (state.mode === "TURNING_TO_PICTURE") {
+          state.view2D = Math.min(1, state.view2D + dt * 3.0);
+          if (state.view2D >= 1) state.mode = "IDLE_AT_EXHIBIT";
+        } else if (state.mode === "AUTO_WALKING") {
+          state.view2D = 0;
+          const dest = stops[state.targetStop];
+          const diff = dest.z - state.z;
+          const dist = Math.abs(diff);
+          if (dist <= 0.08) {
+            state.z = dest.z;
+            state.activeStop = state.targetStop;
+            state.walkDir = 0;
+            if (dest.type === "exhibit") {
+              state.turnSide = dest.side;
+              state.mode = "TURNING_TO_PICTURE";
+            } else {
+              state.mode = "IDLE_AT_EXHIBIT";
+            }
+          } else {
+            const dir = Math.sign(diff);
+            state.walkDir = dir;
+            const easeSpeed = dist < 2.0 ? Math.max(2.2, state.speed * (dist / 2.0)) : state.speed;
+            state.z += dir * Math.min(dist, easeSpeed * dt);
+          }
+        }
+
+        // Subtle 3D camera yaw toward the exhibit wall during the 3D -> 2D pivot
+        const sign = state.turnSide === "left" ? -1 : 1;
+        const targetYaw = state.view2D > 0 ? sign * 0.72 * state.view2D : 0;
+        const targetCamX = state.view2D > 0 ? -sign * 0.35 * state.view2D : 0;
+        const camEase = Math.min(1, dt * 8.0);
+        state.camYaw += (targetYaw - state.camYaw) * camEase;
+        state.camX += (targetCamX - state.camX) * camEase;
+
+        syncHud();
+      }
+
+      /* ==========================================================================
+         SINGLE-TAP / SINGLE-KEY AUTO-WALK CONTROLS
+         ========================================================================== */
+      btnPrev.addEventListener("click", () => triggerAutoWalk(-1));
+      btnNext.addEventListener("click", () => triggerAutoWalk(1));
+
+      window.addEventListener("keydown", (e) => {
+        if (e.repeat) return;
+        if (e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "d" || e.key === "D" || e.code === "Space") {
+          e.preventDefault();
+          triggerAutoWalk(1);
+        } else if (e.key === "ArrowLeft" || e.key === "ArrowDown" || e.key === "a" || e.key === "A") {
+          e.preventDefault();
+          triggerAutoWalk(-1);
+        }
+      });
+
+      // Main render loop
+      let lastFrame = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastFrame) / 1000);
+        lastFrame = now;
+        update(dt, now);
+        renderScene(now);
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+
+</html>
