@@ -131,10 +131,10 @@
       position: absolute;
       left: 16px;
       right: 16px;
-      top: 50.5%;
+      top: 46.5%;
       text-align: center;
-      padding: 10px 14px;
-      background: radial-gradient(ellipse at center, rgba(16, 10, 24, 0.86) 0%, rgba(5, 4, 8, 0.72) 100%);
+      padding: 8px 12px;
+      background: radial-gradient(ellipse at center, rgba(16, 10, 24, 0.84) 0%, rgba(5, 4, 8, 0.68) 100%);
       border: 1px solid rgba(255, 160, 190, 0.36);
       box-shadow: 0 0 28px rgba(255, 48, 104, 0.22);
       opacity: 0;
@@ -154,22 +154,22 @@
       letter-spacing: 0.18em;
       color: #ff8fa3;
       text-shadow: 0 0 10px rgba(255, 30, 66, 0.8);
-      margin: 0 0 6px;
+      margin: 0 0 4px;
     }
 
     #dedication-title {
       font-family: Georgia, "Times New Roman", serif;
-      font-size: 16px;
+      font-size: 15px;
       color: #ffe0ec;
       text-shadow: 0 0 12px rgba(255, 80, 130, 0.75);
-      margin: 0 0 5px;
+      margin: 0 0 4px;
       letter-spacing: 0.05em;
     }
 
     #dedication-body {
       font-family: Georgia, "Times New Roman", serif;
-      font-size: 13px;
-      line-height: 1.48;
+      font-size: 12px;
+      line-height: 1.4;
       color: #f4ecf8;
       text-shadow: 0 0 8px rgba(180, 200, 255, 0.45);
       margin: 0;
@@ -260,7 +260,6 @@
       roseFps: 15, // Strict 15 FPS lock for parametric 3D binary roses
       music: {
         // Any browser audio format: "music/song.mp3", ".ogg", ".wav", ".m4a", or URL.
-        // Leave "" to play the built-in romantic ambient music box automatically.
         src: "music/its 3am. let your heart rest.mp3",
         volume: 0.45
       },
@@ -340,101 +339,36 @@
       const btnMusic = document.getElementById("btn-music");
 
       /* ==========================================================================
-         BACKGROUND MUSIC (Custom audio file + built-in Web Audio music-box fallback)
-         ponytail: Built-in Web Audio synth avoids external MP3 dependencies out-of-the-box.
-         Ceiling: Simple ambient progression; upgrade path: set GALLERY_CONFIG.music.src.
+         BACKGROUND MUSIC (Native HTML5 Audio)
          ========================================================================== */
       const music = (() => {
+        const src = GALLERY_CONFIG.music?.src;
+        const audio = src ? Object.assign(new Audio(encodeURI(src)), {
+          loop: true,
+          volume: Math.max(0, Math.min(1, GALLERY_CONFIG.music.volume ?? 0.45))
+        }) : null;
         let playing = false;
         let userMuted = false;
-        let htmlAudio = null;
-        let audioCtx = null;
-        let masterGain = null;
-        let synthTimer = null;
-        let step = 0;
-
-        // Gentle romantic Fmaj7 -> Dm7 -> Bbmaj7 -> C6 music-box arpeggio (Hz)
-        const chords = [
-          [349.23, 440.00, 523.25, 659.25], // Fmaj7
-          [293.66, 349.23, 440.00, 523.25], // Dm7
-          [233.08, 293.66, 349.23, 440.00], // Bbmaj7
-          [261.63, 329.63, 392.00, 440.00]  // C6
-        ];
 
         const syncBtn = () => {
           btnMusic.textContent = playing ? "\u266A ON" : "\u266A OFF";
           btnMusic.classList.toggle("muted", !playing);
         };
 
-        const playSynthNote = () => {
-          if (!playing || !audioCtx || !masterGain) return;
-          const now = audioCtx.currentTime;
-          const chord = chords[Math.floor(step / 4) % chords.length];
-          const freq = chord[step % 4] * (step % 8 === 7 ? 2 : 1);
-          step++;
-
-          const osc = audioCtx.createOscillator();
-          const noteGain = audioCtx.createGain();
-          osc.type = "triangle";
-          osc.frequency.setValueAtTime(freq, now);
-
-          noteGain.gain.setValueAtTime(0.0001, now);
-          noteGain.gain.exponentialRampToValueAtTime(0.24, now + 0.04);
-          noteGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.9);
-
-          osc.connect(noteGain);
-          noteGain.connect(masterGain);
-          osc.start(now);
-          osc.stop(now + 2.0);
-        };
-
-        const startSynth = () => {
-          const AC = window.AudioContext || window.webkitAudioContext;
-          if (!AC) return;
-          if (!audioCtx) {
-            audioCtx = new AC();
-            const filter = audioCtx.createBiquadFilter();
-            filter.type = "lowpass";
-            filter.frequency.value = 1400;
-            masterGain = audioCtx.createGain();
-            masterGain.gain.value = (GALLERY_CONFIG.music?.volume ?? 0.45) * 0.42;
-            masterGain.connect(filter);
-            filter.connect(audioCtx.destination);
-          }
-          if (audioCtx.state === "suspended") audioCtx.resume();
-          playing = true;
-          if (!synthTimer) {
-            playSynthNote();
-            synthTimer = setInterval(playSynthNote, 680);
-          }
+        const stop = () => {
+          playing = false;
+          if (audio) audio.pause();
           syncBtn();
         };
 
         const start = () => {
-          if (playing) return;
-          const src = GALLERY_CONFIG.music?.src;
-          if (src) {
-            if (!htmlAudio) {
-              htmlAudio = new Audio(encodeURI(src));
-              htmlAudio.loop = true;
-              htmlAudio.volume = Math.max(0, Math.min(1, GALLERY_CONFIG.music.volume ?? 0.45));
-              htmlAudio.onerror = () => { htmlAudio = null; playing = false; startSynth(); };
-            }
-            playing = true;
-            syncBtn();
-            htmlAudio.play().catch(() => { playing = false; startSynth(); });
-          } else {
-            startSynth();
-          }
+          if (playing || !audio) return;
+          playing = true;
+          syncBtn();
+          audio.play().catch(stop);
         };
 
-        const stop = () => {
-          playing = false;
-          if (htmlAudio) htmlAudio.pause();
-          if (synthTimer) { clearInterval(synthTimer); synthTimer = null; }
-          if (audioCtx && audioCtx.state === "running") audioCtx.suspend();
-          syncBtn();
-        };
+        if (audio) audio.onerror = stop;
 
         btnMusic.addEventListener("click", (e) => {
           e.stopPropagation();
@@ -442,9 +376,7 @@
           else { userMuted = false; start(); }
         });
 
-        return {
-          autoStart() { if (!playing && !userMuted) start(); }
-        };
+        return { autoStart() { if (!playing && !userMuted) start(); } };
       })();
 
       document.getElementById("museum-name").textContent = GALLERY_CONFIG.museumTitle;
@@ -515,7 +447,11 @@
         camYaw: 0,
         camX: 0,
         finaleVisible: false,
-        hasMoved: false
+        hasMoved: false,
+        danceBlend: 0,
+        danceMeet: 0,
+        danceAngle: 0,
+        danceFrame: 0
       };
 
       let viewW = 390;
@@ -1749,7 +1685,7 @@
           ctx.drawImage(
             roseBuffer,
             Math.round(rx - roseBuffer.width * 0.5),
-            Math.round(ry - roseBuffer.height * 0.45)
+            Math.round(ry - roseBuffer.height * 0.56)
           );
 
           // Gentle falling sparkles coming down through the spotlight beam onto the binary roses
@@ -1771,35 +1707,44 @@
         ctx.fillStyle = vig;
         ctx.fillRect(0, 0, viewW, viewH);
 
+        // Finale 4.3: Boy & Girl dancing and pacing around the spotlighted floor beneath the flowers (10 FPS)
+        if (state.danceBlend > 0.01 && roseReveal > 0.05) {
+          const spotX = roseCam.z > 0.6 ? cam.vpX + (roseCam.x / roseCam.z) * cam.focal : viewW * 0.5;
+          renderFinaleDance(spotX, roseReveal * state.danceBlend);
+        }
+
         // 3rd-person protagonist 2D pixel sprite in lower-center foreground (real-life bigger proportion)
         // Shows her BACK while walking in 3D AND while stopped facing the picture in 2D,
         // with a brief 45 deg pivot frame during the 3D <-> 2D turn transition
-        let sprite = girlSprites.backWalk[state.walkFrame];
-        if (state.view2D > 0.12 && state.view2D < 0.78) {
-          sprite = state.turnSide === "left" ? girlSprites.turn45Left : girlSprites.turn45Right;
-        }
+        const girlAlpha = Math.max(0, 1 - state.danceBlend);
+        if (girlAlpha > 0.01) {
+          let sprite = girlSprites.backWalk[state.walkFrame];
+          if (state.view2D > 0.12 && state.view2D < 0.78) {
+            sprite = state.turnSide === "left" ? girlSprites.turn45Left : girlSprites.turn45Right;
+          }
 
-        const sprScale = Math.max(3, Math.round(Math.min((viewW * 0.54) / sprite.width, (viewH * 0.29) / sprite.height)));
-        const sprW = sprite.width * sprScale;
-        const sprH = sprite.height * sprScale;
-        const sprX = Math.round(viewW * 0.5 - sprW * 0.5);
-        const sprY = Math.round(viewH - sprH - 52);
+          const sprScale = Math.max(3, Math.round(Math.min((viewW * 0.54) / sprite.width, (viewH * 0.29) / sprite.height)));
+          const sprW = sprite.width * sprScale;
+          const sprH = sprite.height * sprScale;
+          const sprX = Math.round(viewW * 0.5 - sprW * 0.5);
+          const sprY = Math.round(viewH - sprH - 52);
 
-        ctx.save();
-        ctx.imageSmoothingEnabled = false;
-        if (darkT > 0.05) {
-          const rimGrad = ctx.createRadialGradient(
-            sprX + sprW * 0.5, sprY + sprH * 0.28, sprW * 0.1,
-            sprX + sprW * 0.5, sprY + sprH * 0.35, sprW * 0.58
-          );
-          rimGrad.addColorStop(0, `rgba(215, 200, 255, ${(0.3 * darkT).toFixed(2)})`);
-          rimGrad.addColorStop(1, "rgba(0,0,0,0)");
-          ctx.fillStyle = rimGrad;
-          ctx.fillRect(sprX - 24, sprY - 24, sprW + 48, sprH + 48);
-          ctx.restore();
-          drawDarkenedSprite(sprite, sprX, sprY, sprW, sprH, darkT);
-        } else {
-          ctx.drawImage(sprite, sprX, sprY, sprW, sprH);
+          ctx.save();
+          ctx.globalAlpha = girlAlpha;
+          ctx.imageSmoothingEnabled = false;
+          if (darkT > 0.05) {
+            const rimGrad = ctx.createRadialGradient(
+              sprX + sprW * 0.5, sprY + sprH * 0.28, sprW * 0.1,
+              sprX + sprW * 0.5, sprY + sprH * 0.35, sprW * 0.58
+            );
+            rimGrad.addColorStop(0, `rgba(215, 200, 255, ${(0.3 * darkT).toFixed(2)})`);
+            rimGrad.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.fillStyle = rimGrad;
+            ctx.fillRect(sprX - 24, sprY - 24, sprW + 48, sprH + 48);
+            drawDarkenedSprite(sprite, sprX, sprY, sprW, sprH, darkT);
+          } else {
+            ctx.drawImage(sprite, sprX, sprY, sprW, sprH);
+          }
           ctx.restore();
         }
       }
@@ -1822,6 +1767,225 @@
         ctx.save();
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(sprTint, x, y, w, h);
+        ctx.restore();
+      }
+
+      /* ==========================================================================
+         FINALE 4.3 — BOY & GIRL DANCING & PACING AROUND THE SPOTLIGHT FLOOR (10 FPS)
+         ponytail: Procedural 56x44 pixel couple drawn on-the-fly instead of sprite
+         sheets. Ceiling: ~44px vertical detail; upgrade path: swap in PNG sheets.
+         ========================================================================== */
+      const coupleBuf = document.createElement("canvas");
+      coupleBuf.width = 56;
+      coupleBuf.height = 44;
+      const coupleCtx = coupleBuf.getContext("2d");
+
+      function drawDanceChar(g, isGirl, cx, dir, frame, reachX, yOff = 0) {
+        const bob = frame === 1 ? -2 : frame === 2 ? -1 : 0;
+        const sway = frame === 1 ? -1 : frame === 3 ? 1 : 0;
+        const step = frame === 1 ? 1 : frame === 3 ? -1 : 0;
+        const x = Math.round(cx + sway);
+        const top = (isGirl ? 7 : 5) + bob + yOff;
+        const feet = 41 + yOff;
+        const r = (px, py, w, h, col) => { g.fillStyle = col; g.fillRect(Math.round(px), Math.round(py), w, h); };
+
+        // Moody low-light palettes with warm rose & lime rim highlights from the ASCII bouquet
+        const rimRose = "#ff9ec4";
+        const rimLime = "#bef264";
+        const skin = isGirl ? "#b0897b" : "#a37d70";
+        const coat = isGirl ? "#1e3f6b" : "#252538";
+        const coatShade = isGirl ? "#122645" : "#151522";
+        const collar = isGirl ? "#c6bcb4" : "#bfbcc6";
+        const hairDark = isGirl ? "#140d16" : "#110e17";
+        const hairMid = isGirl ? "#2b1927" : "#252134";
+
+        // Alternating 10 FPS waltz step legs & shoes
+        const lStep = step > 0 ? -1 : 0;
+        const rStep = step < 0 ? -1 : 0;
+        const legY = isGirl ? top + 25 : top + 24;
+        const legH = Math.max(4, feet - legY - 2);
+        r(x - 3, legY + lStep, 2, legH, isGirl ? "#2a2034" : "#181826");
+        r(x + 1, legY + rStep, 2, legH, isGirl ? "#231b2c" : "#141420");
+        r(x - 4, feet - 2 + lStep, 3, 2, "#0d0b14");
+        r(x + 1, feet - 2 + rStep, 3, 2, "#0d0b14");
+
+        // Coat / jacket torso
+        const torsoY = top + 12;
+        const torsoH = isGirl ? 14 : 13;
+        r(x - 5, torsoY, 10, torsoH, coatShade);
+        r(x - 4, torsoY, 8, torsoH, coat);
+        if (isGirl) {
+          // Gentle coat/skirt flare swaying with the waltz
+          r(x - 6 + (sway > 0 ? 1 : 0), torsoY + 9, 12, 5, coatShade);
+          r(x - 5 + (sway > 0 ? 1 : 0), torsoY + 9, 10, 4, coat);
+        }
+        r(x - 2, torsoY - 1, 4, 2, collar);
+        // Rose-and-lime shoulder rim light from overhead bouquet
+        r(x - 5, torsoY, 3, 1, rimRose);
+        r(x + 2, torsoY, 3, 1, rimLime);
+
+        // Outer poised arm + inner reaching arm toward partner's joined hands
+        const reachRight = reachX !== null && reachX >= x;
+        const outerX = reachX === null ? x - 6 : (reachRight ? x - 6 : x + 4);
+        r(outerX, torsoY + 2, 2, 8, coatShade);
+        if (reachX === null) r(x + 4, torsoY + 2, 2, 8, coatShade);
+        else {
+          const armStart = reachRight ? x + 4 : reachX;
+          const armW = Math.max(2, Math.abs(reachX - (reachRight ? x + 4 : x - 4)) + 1);
+          r(armStart, torsoY + 4 + (bob < 0 ? -1 : 0), armW, 2, coat);
+          r(reachX - 1, torsoY + 4 + (bob < 0 ? -1 : 0), 2, 2, skin);
+        }
+
+        // Head & hair (4 turn angles: front, back, left, right)
+        r(x - 4, top + 1, 8, 9, hairDark);
+        r(x - 3, top, 6, 9, hairMid);
+        // Rose-and-lime hair crown rim highlights
+        r(x - 3, top, 3, 1, rimRose);
+        r(x + 1, top, 2, 1, rimLime);
+
+        if (dir === "front") {
+          r(x - 3, top + 4, 6, 6, skin);
+          r(x - 2, top + 6, 1, 1, "#160f1a");
+          r(x + 1, top + 6, 1, 1, "#160f1a");
+          if (isGirl) {
+            r(x - 3, top + 7, 1, 1, "#e089a2");
+            r(x + 2, top + 7, 1, 1, "#e089a2");
+            r(x - 5, top + 5, 2, 9, hairDark);
+            r(x + 3, top + 5, 2, 9, hairDark);
+          }
+        } else if (dir === "left" || dir === "right") {
+          const fSign = dir === "right" ? 1 : -1;
+          r(x + (fSign > 0 ? 0 : -4), top + 4, 4, 6, skin);
+          r(x + (fSign > 0 ? 2 : -3), top + 6, 1, 1, "#160f1a");
+          if (isGirl) {
+            const backX = fSign > 0 ? x - 5 : x + 2;
+            r(backX, top + 6, 3, 9, hairDark);
+            r(backX + (fSign > 0 ? 1 : 0), top + 8, 2, 2, "#4b84ba"); // Iconic blue ribbon
+          }
+        } else if (isGirl) {
+          // Back-angled view: trailing dark hair + sky-blue ribbon
+          r(x - 4 + (sway > 0 ? 1 : 0), top + 8, 8, 8, hairDark);
+          r(x - 3 + (sway > 0 ? 1 : 0), top + 8, 6, 6, hairMid);
+          r(x - 2, top + 8, 4, 2, "#4b84ba");
+          r(x - 1, top + 7, 2, 2, "#9ad0fa");
+        }
+      }
+
+      function renderFinaleDance(spotX, alpha) {
+        // Compute open floor zone cleanly below the dedication card and above bottom controls
+        const dedBot = dedicationEl.offsetHeight > 0
+          ? dedicationEl.offsetTop + dedicationEl.offsetHeight
+          : viewH * 0.62;
+        const floorTop = Math.min(viewH - 125, Math.max(viewH * 0.56, dedBot + 8));
+        const floorBot = viewH - 72;
+        const availH = Math.max(84, floorBot - floorTop);
+        const poolX = spotX;
+        const poolY = floorTop + availH * 0.68;
+        const ovalRx = Math.min(viewW * 0.28, 126);
+        const ovalRy = Math.max(10, Math.min(24, availH * 0.14));
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        // Soft glowing rose-and-lime floor pool beneath the bouquet & dancing couple
+        const poolR = Math.max(ovalRx * 1.38, 120);
+        const poolGrad = ctx.createRadialGradient(poolX, poolY, 6, poolX, poolY, poolR);
+        poolGrad.addColorStop(0, "rgba(244, 114, 182, 0.22)");
+        poolGrad.addColorStop(0.48, "rgba(163, 230, 53, 0.11)");
+        poolGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = poolGrad;
+        ctx.beginPath();
+        ctx.ellipse(poolX, poolY, poolR, Math.max(18, ovalRy * 1.85), 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const baseScale = Math.max(2.1, Math.min(3.2, availH / 48));
+        const frame = state.danceFrame;
+
+        if (state.danceMeet < 1) {
+          // Arrival interaction: Boy steps out from spotlight edge to meet her & take her hands
+          const t = state.danceMeet * state.danceMeet * (3 - 2 * state.danceMeet);
+          const meetY = poolY + ovalRy;
+          const meetScale = baseScale * 1.08;
+          const halfGap = 7 * meetScale;
+          const girlX = poolX - halfGap * t;
+          const boyX = (poolX + ovalRx * 1.45) * (1 - t) + (poolX + halfGap) * t;
+          const boyAlpha = Math.min(1, state.danceMeet * 2.4);
+          const nearMeet = t > 0.78;
+          const girlDir = nearMeet ? "front" : "right";
+          const boyDir = nearMeet ? "front" : "left";
+
+          const drawSolo = (isGirl, sx, dir, charAlpha, reach) => {
+            coupleCtx.clearRect(0, 0, 56, 44);
+            drawDanceChar(coupleCtx, isGirl, 28, dir, frame, reach);
+            const dw = 56 * meetScale;
+            const dh = 44 * meetScale;
+            ctx.save();
+            ctx.globalAlpha = alpha * charAlpha;
+            ctx.fillStyle = "rgba(4, 2, 10, 0.52)";
+            ctx.beginPath();
+            ctx.ellipse(sx, meetY, 14 * meetScale * 0.55, 4 * meetScale * 0.45, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(coupleBuf, Math.round(sx - dw * 0.5), Math.round(meetY - dh * 0.93), dw, dh);
+            ctx.restore();
+          };
+
+          drawSolo(true, girlX, girlDir, 1, nearMeet ? 34 : null);
+          drawSolo(false, boyX, boyDir, boyAlpha, nearMeet ? 22 : null);
+        } else {
+          // Orbital pacing & 10 FPS waltz: oval + gentle figure-eight loop around glowing floor pool
+          const a = state.danceAngle;
+          const sinA = Math.sin(a);
+          const cosA = Math.cos(a);
+          const cx = poolX + sinA * ovalRx;
+          const cy = poolY + cosA * ovalRy + Math.sin(a * 2) * (ovalRy * 0.26);
+          const depthScale = 0.84 + 0.24 * ((cosA + 1) * 0.5);
+          const scale = baseScale * depthScale;
+
+          // Subtle 4-way turn angles as they pace around the perimeter of the light beam
+          const dir = cosA >= 0.42 ? "front" : cosA <= -0.42 ? "back" : sinA > 0 ? "left" : "right";
+
+          coupleCtx.clearRect(0, 0, 56, 44);
+          if (dir === "front") {
+            drawDanceChar(coupleCtx, true, 21, "front", frame, 28);
+            drawDanceChar(coupleCtx, false, 35, "front", frame, 28);
+          } else if (dir === "back") {
+            drawDanceChar(coupleCtx, false, 21, "back", frame, 28);
+            drawDanceChar(coupleCtx, true, 35, "back", frame, 28);
+          } else if (dir === "left") {
+            drawDanceChar(coupleCtx, false, 31, "left", frame, 27, -1);
+            drawDanceChar(coupleCtx, true, 23, "left", frame, 27, 0);
+          } else {
+            drawDanceChar(coupleCtx, true, 25, "right", frame, 29, -1);
+            drawDanceChar(coupleCtx, false, 33, "right", frame, 29, 0);
+          }
+          // Subtle warm glint on their joined hands
+          const handX = dir === "left" ? 27 : dir === "right" ? 29 : 28;
+          const handBob = frame === 1 ? -2 : frame === 2 ? -1 : 0;
+          coupleCtx.fillStyle = "#ffd6e4";
+          coupleCtx.fillRect(handX - 1, 23 + handBob, 2, 2);
+
+          const dw = 56 * scale;
+          const dh = 44 * scale;
+          const drawX = Math.round(cx - dw * 0.5);
+          const drawY = Math.round(cy - dh * 0.93);
+
+          // Ground contact shadow + atmospheric rose-and-lime bouquet rim aura
+          ctx.fillStyle = "rgba(4, 2, 10, 0.55)";
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, 18 * scale * 0.8, 5 * scale * 0.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          const aura = ctx.createRadialGradient(cx, drawY + dh * 0.22, 4, cx, drawY + dh * 0.35, dw * 0.58);
+          aura.addColorStop(0, "rgba(255, 158, 196, 0.22)");
+          aura.addColorStop(0.55, "rgba(190, 242, 100, 0.10)");
+          aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = aura;
+          ctx.fillRect(drawX - 18, drawY - 18, dw + 36, dh + 36);
+
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(coupleBuf, drawX, drawY, dw, dh);
+        }
         ctx.restore();
       }
 
@@ -1929,7 +2093,7 @@
       }
 
       function update(dt, now) {
-        // 10 FPS retro sprite walk cycle stepping
+        // 10 FPS retro sprite walk & finale waltz cycle stepping
         const walkInterval = 1000 / Math.max(1, GALLERY_CONFIG.walkFps);
         if (now - state.lastWalkTick >= walkInterval) {
           state.lastWalkTick = now;
@@ -1937,6 +2101,9 @@
             state.walkFrame = (state.walkFrame + 1) % 4;
           } else {
             state.walkFrame = 0;
+          }
+          if (state.danceBlend > 0.05) {
+            state.danceFrame = (state.danceFrame + 1) % 4;
           }
         }
 
@@ -1979,6 +2146,22 @@
         state.camX += (targetCamX - state.camX) * camEase;
 
         syncHud();
+
+        // Finale 4.3 arrival walk-in & continuous orbital waltz pacing
+        if (state.finaleVisible) {
+          state.danceBlend = Math.min(1, state.danceBlend + dt * 1.5);
+          if (state.danceMeet < 1) {
+            state.danceMeet = Math.min(1, state.danceMeet + dt * 0.52);
+          } else {
+            state.danceAngle = (state.danceAngle + dt * 0.56) % (Math.PI * 2);
+          }
+        } else if (state.danceBlend > 0) {
+          state.danceBlend = Math.max(0, state.danceBlend - dt * 2.8);
+          if (state.danceBlend <= 0.01) {
+            state.danceMeet = 0;
+            state.danceAngle = 0;
+          }
+        }
       }
 
       /* ==========================================================================

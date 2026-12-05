@@ -101,6 +101,18 @@
 * **Motion & Frame Rate:**
   * The entire bouquet gently bobs vertically (`Math.sin(roseAngle * 1.4) * 8`) while spinning continuously around its vertical Y-axis (`roseAngle += 0.065` per tick).
   * **Strict 15 FPS Lock:** Throttled to `1000 / 15` ms per frame for a retro-digital, hypnotic stop-motion feel.
+### 4.3 Boy & Girl Dancing and Pacing Around the Room (10 FPS)
+
+* **Arrival Interaction:** When the girl reaches the darkened finale room, a boy sprite steps out from the edge of the spotlight to meet her, taking her hands as they begin slowly dancing and pacing together in a gentle circular/figure-eight path around the floor beneath the floating flowers.
+
+* **Choreography & Pacing Path:**
+  * **Orbital Pacing:** The couple glides and paces smoothly around the spotlighted floor (`danceAngle`), moving in a graceful oval loop around the center axis beneath the bouquet so they softly pass in front of and around the glowing floor pool.
+
+  10 FPS Waltz & Sway Animation: Stylized 10 FPS pixel-art animation featuring synchronized step-bobs, gentle body sway, joined hands, and subtle turn angles (left-facing, front-angled, right-facing, back-angled) as they pace around the perimeter of the light beam.
+
+  Atmospheric Rim Lighting: Both characters are shaded in moody low-light tones with warm rose-and-lime rim highlights along their hair and shoulders from the glowing ASCII bouquet above.
+
+
 
 * **Final Dedication:** When the girl automatically stops in front of the spotlight, a glowing romantic binary header (`01001100 01001111 01010110 01000101`) and dedication message fade in smoothly beneath the spinning binary roses.
 
